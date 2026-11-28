@@ -59,8 +59,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--out-preds", type=Path, default=None)
     parser.add_argument("--out-report", type=Path, default=None)
     parser.add_argument("--bootstrap", type=int, default=10_000)
+    parser.add_argument("--workers", type=int, default=8, help="Concurrent Gemini requests")
     args = parser.parse_args(argv)
 
+    from concurrent.futures import ThreadPoolExecutor
     from google import genai
     from google.genai import types
 
@@ -74,42 +76,50 @@ def main(argv: Optional[List[str]] = None) -> int:
     rows = [json.loads(l) for l in args.gold.open("r", encoding="utf-8") if l.strip()]
     system_prompt = json.loads(args.job_description.read_text(encoding="utf-8"))["task_description"]
 
-    latencies: List[float] = []
-    scored: List[Dict[str, Any]] = []
-    langs: List[str] = []
-    preds: List[Dict[str, Any]] = []
-
-    for idx, row in enumerate(rows):
+    def _eval_one(item):
+        idx, row = item
         gold_lbl, msg, lang, tag = _load_gold_row(row)
         t0 = time.perf_counter()
-        resp = client.models.generate_content(
-            model=model_id,
-            contents=msg,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=0.0,
-                response_mime_type="application/json",
-            ),
-        )
+        content = ""
+        for attempt in range(3):
+            try:
+                resp = client.models.generate_content(
+                    model=model_id,
+                    contents=msg,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=0.0,
+                        response_mime_type="application/json",
+                    ),
+                )
+                content = (resp.text or "").strip()
+                break
+            except Exception as exc:
+                if attempt == 2:
+                    content = f"ERROR: {exc}"
+                else:
+                    time.sleep(1.5 * (attempt + 1))
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        content = (resp.text or "").strip()
-        latencies.append(elapsed_ms)
-
         sc = score_single(gold_lbl, content, message=msg, tag=tag)
-        scored.append(sc)
-        langs.append(lang)
-        preds.append(
-            {
-                "id": row.get("id", f"row_{idx}"),
-                "lang": lang,
-                "model": model_id,
-                "latency_ms": elapsed_ms,
-                "prediction": content,
-                "fixes_needed": sc["fixes_needed"],
-                "complete": sc["complete"],
-                "strict_safety": sc["strict_safety"],
-            }
-        )
+        pred_rec = {
+            "id": row.get("id", f"row_{idx}"),
+            "lang": lang,
+            "model": model_id,
+            "latency_ms": elapsed_ms,
+            "prediction": content,
+            "fixes_needed": sc["fixes_needed"],
+            "complete": sc["complete"],
+            "strict_safety": sc["strict_safety"],
+        }
+        return elapsed_ms, sc, lang, pred_rec
+
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        results = list(pool.map(_eval_one, enumerate(rows)))
+
+    latencies = [r[0] for r in results]
+    scored = [r[1] for r in results]
+    langs = [r[2] for r in results]
+    preds = [r[3] for r in results]
 
     if args.out_preds:
         args.out_preds.parent.mkdir(parents=True, exist_ok=True)

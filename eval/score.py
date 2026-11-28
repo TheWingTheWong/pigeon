@@ -384,7 +384,10 @@ def _load_gold_row(row: Dict[str, Any]) -> Tuple[Dict[str, Any], str, str, Optio
 def _load_pred_value(row: Dict[str, Any]) -> Any:
     for key in ("prediction", "pred", "output", "response", "content"):
         if key in row:
-            return row[key]
+            val = row[key]
+            if isinstance(val, dict) and "content" in val and "role" in val:
+                return val["content"]
+            return val
     if "messages" in row and isinstance(row["messages"], list):
         for m in reversed(row["messages"]):
             if m.get("role") == "assistant":
