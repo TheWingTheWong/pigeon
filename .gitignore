@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.gguf
+*.safetensors
+*.bin
+*.key
+*.pem
+.venv/
+node_modules/
+dist/
+state/
+runlogs/
+.DS_Store
