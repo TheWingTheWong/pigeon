@@ -1,4 +1,5 @@
 import type { ExtractionV1, SenderLang } from "@pigeon/codec";
+import jobDescription from "../../distil/ds1/job_description.json";
 
 export type StageCardId = "pen_empty" | "pen_full" | "sugar_low";
 
@@ -129,17 +130,4 @@ export function buildOlenaScenario(floor: number, card: StageCardId): BuiltScena
   };
 }
 
-export const SYSTEM_PROMPT = `You extract a strict 10-key JSON rescue state from a blackout emergency message (in German, English, Ukrainian, Turkish, or Arabic).
-
-Rules:
-1. Output ONLY valid JSON matching the exact schema with urgency LAST. Never include "unknown" inside medical, hazards, or needs maps — omit unmentioned keys.
-2. Strict 4-state semantics (unknown != no): omit unmentioned items; use "no" ONLY when the message explicitly reassures that specific item is fine or not needed.
-3. Clinical safety rules:
-   - Empty/depleted insulin -> medical.insulin="critical", needs.medication="critical", urgency=3.
-   - Sufficient insulin -> medical.insulin="yes", needs.medication="no".
-   - Low blood sugar / hypoglycemia (shaking, sweating, needs sugar/glucose) -> NEVER set medical.insulin="yes" or "critical". Set didnt_fit=true and urgency=3.
-   - Cold unheated flat -> hazards.cold="yes", needs.heat="yes" (NEVER hypothermia without bodily hypothermia signs).
-   - Electric wheelchair -> mobility="wheelchair", needs.power="yes" (NEVER powered_device).
-   - Shortness of breath -> medical.breathing only (NEVER invent medical.oxygen).
-4. Count explicit affected household totals only (exclude pets and uninvolved neighbours). Use verbatim numeric floor (-1 basement, 0 ground, 1..61).
-5. Deterministic urgency: 3 = immediate life-threatening (critical medical/hazard, trapped, or acute life-threatening didnt_fit like hypoglycemia/stroke); 2 = within hours (vulnerable infant/elderly/pregnant in cold, fracture, evacuation, or critical non-acute need); 1 = today (non-acute yes needs); 0 = check-in/info only.`;
+export const SYSTEM_PROMPT: string = jobDescription.task_description;
