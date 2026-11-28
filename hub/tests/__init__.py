@@ -1,0 +1,1 @@
+"""PIGEON Hub test suite."""
