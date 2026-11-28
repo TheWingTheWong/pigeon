@@ -126,11 +126,23 @@ else
   BASE_GGUF="${MODELS_DIR}/pigeon-base-Q4_K_M.gguf"
 fi
 
+LLAMA_COMMON_ARGS=(
+  --ctx-size 4096
+  --cache-type-k q8_0
+  --cache-type-v q8_0
+  --flash-attn on
+  --parallel 1
+  --n-gpu-layers 99
+  --jinja
+  --chat-template-kwargs '{"enable_thinking":false}'
+)
+
 echo ""
 echo "[llm] Memory-safe SINGLE-SERVER command for 8 GB M2 Air (recommended default):"
 echo "  llama-server -m \"${TUNED_GGUF}\" \\"
-echo "    --host 127.0.0.1 --port 8080 --ctx-size 2048 --n-gpu-layers 99 \\"
-echo "    --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
+echo "    --host 127.0.0.1 --port 8080 --ctx-size 4096 \\"
+echo "    --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on --parallel 1 \\"
+echo "    --n-gpu-layers 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
 
 if [[ "${DUAL_MODE}" == true ]]; then
   echo ""
@@ -140,23 +152,21 @@ if [[ "${DUAL_MODE}" == true ]]; then
   fi
   if command -v llama-server >/dev/null 2>&1 && [[ -f "${TUNED_GGUF}" && -f "${BASE_GGUF}" && "${TUNED_GGUF}" != "${BASE_GGUF}" ]]; then
     if ! is_pid_alive "${PID_DIR}/llama_tuned.pid"; then
-      nohup llama-server -m "${TUNED_GGUF}" --host 127.0.0.1 --port 8080 --ctx-size 2048 --n-gpu-layers 99 \
-        --jinja --chat-template-kwargs '{"enable_thinking":false}' \
+      nohup llama-server -m "${TUNED_GGUF}" --host 127.0.0.1 --port 8080 "${LLAMA_COMMON_ARGS[@]}" \
         >"${LOG_DIR}/llama_tuned.log" 2>&1 &
       echo $! >"${PID_DIR}/llama_tuned.pid"
       echo "[llm] Launched tuned llama-server :8080 (PID $(cat "${PID_DIR}/llama_tuned.pid"))"
     fi
     if ! is_pid_alive "${PID_DIR}/llama_base.pid"; then
-      nohup llama-server -m "${BASE_GGUF}" --host 127.0.0.1 --port 8081 --ctx-size 2048 --n-gpu-layers 99 \
-        --jinja --chat-template-kwargs '{"enable_thinking":false}' \
+      nohup llama-server -m "${BASE_GGUF}" --host 127.0.0.1 --port 8081 "${LLAMA_COMMON_ARGS[@]}" \
         >"${LOG_DIR}/llama_base.log" 2>&1 &
       echo $! >"${PID_DIR}/llama_base.pid"
       echo "[llm] Launched base  llama-server :8081 (PID $(cat "${PID_DIR}/llama_base.pid"))"
     fi
   else
     echo "[llm] Both tuned & base GGUFs + llama-server binary are required to auto-launch --dual."
-    echo "      Tuned (:8080): llama-server -m \"${TUNED_GGUF}\" --host 127.0.0.1 --port 8080 --ctx-size 2048 --n-gpu-layers 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
-    echo "      Base  (:8081): llama-server -m \"${BASE_GGUF}\" --host 127.0.0.1 --port 8081 --ctx-size 2048 --n-gpu-layers 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
+    echo "      Tuned (:8080): llama-server -m \"${TUNED_GGUF}\" --host 127.0.0.1 --port 8080 --ctx-size 4096 --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on --parallel 1 --n-gpu-layers 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
+    echo "      Base  (:8081): llama-server -m \"${BASE_GGUF}\" --host 127.0.0.1 --port 8081 --ctx-size 4096 --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on --parallel 1 --n-gpu-layers 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
   fi
 fi
 
