@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pigeon.berlin/schemas/extraction.v1.schema.json",
+  "title": "PigeonExtractionV1",
+  "description": "Strict 10-key causal extraction schema for Pigeon PacketV1. Urgency is strictly last; omitted map keys mean unknown.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "people",
+    "medical",
+    "hazards",
+    "needs",
+    "mobility",
+    "floor",
+    "building_part",
+    "lift",
+    "didnt_fit",
+    "urgency"
+  ],
+  "properties": {
+    "people": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "medical": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bleeding": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "breathing": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "burns": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "cardiac": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "dialysis": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "elderly_frail": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "fracture": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "hypothermia": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "infant": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "insulin": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "medication_other": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "mental_crisis": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "oxygen": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "powered_device": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "pregnancy": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "unconscious": { "type": "string", "enum": ["no", "yes", "critical"] }
+      }
+    },
+    "hazards": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cold": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "electrical": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "fire": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "gas": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "smoke_co": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "structural": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "violence": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "water": { "type": "string", "enum": ["no", "yes", "critical"] }
+      }
+    },
+    "needs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "evacuation": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "food": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "heat": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "information": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "medication": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "power": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "transport": { "type": "string", "enum": ["no", "yes", "critical"] },
+        "water": { "type": "string", "enum": ["no", "yes", "critical"] }
+      }
+    },
+    "mobility": {
+      "type": "string",
+      "enum": ["unknown", "ok", "needs_help", "wheelchair", "bedbound", "trapped"]
+    },
+    "floor": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 61
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "building_part": {
+      "type": "string",
+      "enum": ["unknown", "front", "rear", "side_wing", "courtyard", "other"]
+    },
+    "lift": {
+      "type": "string",
+      "enum": ["unknown", "working", "broken", "none"]
+    },
+    "didnt_fit": {
+      "type": "boolean"
+    },
+    "urgency": {
+      "type": "integer",
+      "enum": [0, 1, 2, 3]
+    }
+  }
+}
