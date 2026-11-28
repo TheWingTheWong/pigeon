@@ -247,3 +247,61 @@ def test_ds1_train_and_stage_space_integrity():
     assert summary["total"] == 28
     assert summary["kept"] == 28
     assert summary["rejected"] == 0
+
+
+def test_suite_d_sealed_integrity_and_quarantine():
+    import hashlib
+    from eval.baselines.keyword_rules import extract_keyword_rules
+    from eval.eval_gemini import resolve_verified_gemini_model
+
+    suite_d = REPO_ROOT / "eval" / "suite_d_sealed.jsonl"
+    sha_file = REPO_ROOT / "eval" / "SUITE_D.sha256"
+    assert suite_d.exists(), "Run eval/build_suite_d.py first"
+    assert sha_file.exists(), "eval/SUITE_D.sha256 missing"
+
+    rows = [json.loads(l) for l in suite_d.open("r", encoding="utf-8") if l.strip()]
+    assert len(rows) == 40
+    traps = {r["trap"] for r in rows}
+    langs = {r["lang"] for r in rows}
+    assert len(traps) == 8
+    assert langs == {"de", "en", "uk", "tr", "ar"}
+    assert len({(r["trap"], r["lang"]) for r in rows}) == 40
+
+    # Verify SHA-256 matches sealed digest
+    actual_sha = hashlib.sha256(suite_d.read_bytes()).hexdigest()
+    recorded_sha = sha_file.read_text(encoding="utf-8").strip().split()[0]
+    assert actual_sha == recorded_sha
+
+    # Audit passes 40/40 (and 0 overlap with stage space / static quarantine)
+    summary = audit_file(suite_d, extra_quarantine=REPO_ROOT / "stage" / "space.jsonl", require_key_order=True)
+    assert summary["kept"] == 40
+    assert summary["rejected"] == 0
+
+    # Quarantine MUST block any Suite D message from leaking into training data!
+    corpus = build_quarantine_corpus(include_suite_d=True)
+    q_norms = {k: normalize_text(v) for k, v in corpus.items()}
+    q_grams = {k: char_ngrams(v, 5) for k, v in corpus.items()}
+    assert check_text_leakage(rows[0]["message"], q_grams, q_norms) != []
+
+    # Keyword rules baseline produces strictly valid schema on DS1 seeds (NOT Suite D!)
+    ds1_rows = [json.loads(l) for l in (REPO_ROOT / "distil" / "ds1" / "train.jsonl").open("r", encoding="utf-8") if l.strip()]
+    for r in ds1_rows:
+        msg = r["messages"][0]["content"]
+        pred = extract_keyword_rules(msg)
+        assert validate_schema(pred, require_key_order=True) == []
+
+    # Gemini model resolver must reject forbidden gemini-2.5-flash
+    class _FakeModel:
+        def __init__(self, name):
+            self.name = name
+
+    class _FakeClient:
+        class models:
+            @staticmethod
+            def list():
+                return [_FakeModel("models/gemini-2.5-flash"), _FakeModel("models/gemini-3.8-flash")]
+
+    with pytest.raises(ValueError, match="Forbidden"):
+        resolve_verified_gemini_model(_FakeClient(), requested="gemini-2.5-flash")
+    assert resolve_verified_gemini_model(_FakeClient()) == "gemini-3.8-flash"
+

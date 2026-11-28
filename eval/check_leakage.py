@@ -68,13 +68,24 @@ STAGE_CARD_TEMPLATES: Dict[str, str] = {
 }
 
 
-def build_quarantine_corpus(extra_jsonl: Path | None = None) -> Dict[str, str]:
+DEFAULT_SUITE_D_PATH = Path(__file__).resolve().parent / "suite_d_sealed.jsonl"
+
+
+def build_quarantine_corpus(
+    extra_jsonl: Path | None = None,
+    include_suite_d: bool = True,
+) -> Dict[str, str]:
     corpus: Dict[str, str] = dict(QUARANTINED_STATIC)
     for card_id, tmpl in STAGE_CARD_TEMPLATES.items():
         for floor in range(2, 13):
             corpus[f"stage_{card_id}_f{floor}"] = tmpl.format(floor=floor)
+    paths: List[Path] = []
+    if include_suite_d and DEFAULT_SUITE_D_PATH.exists():
+        paths.append(DEFAULT_SUITE_D_PATH)
     if extra_jsonl and extra_jsonl.exists():
-        with extra_jsonl.open("r", encoding="utf-8") as fh:
+        paths.append(extra_jsonl)
+    for p in paths:
+        with p.open("r", encoding="utf-8") as fh:
             for idx, line in enumerate(fh, 1):
                 line = line.strip()
                 if not line:
@@ -82,7 +93,7 @@ def build_quarantine_corpus(extra_jsonl: Path | None = None) -> Dict[str, str]:
                 row = json.loads(line)
                 text = row.get("message") or row.get("uk_text") or ""
                 if text:
-                    corpus[row.get("id", f"extra_{idx}")] = text
+                    corpus[row.get("id", f"{p.stem}_{idx}")] = text
     return corpus
 
 
@@ -198,8 +209,10 @@ def check_jsonl_file(
     path: Path,
     extra_quarantine: Path | None = None,
     threshold: float = JACCARD_THRESHOLD,
+    include_suite_d: bool = True,
 ) -> Tuple[int, List[Dict]]:
-    corpus = build_quarantine_corpus(extra_quarantine)
+    is_suite_d = path.resolve() == DEFAULT_SUITE_D_PATH.resolve()
+    corpus = build_quarantine_corpus(extra_quarantine, include_suite_d=include_suite_d and not is_suite_d)
     q_norms = {k: normalize_text(v) for k, v in corpus.items()}
     q_grams = {k: char_ngrams(v, 5) for k, v in corpus.items()}
 

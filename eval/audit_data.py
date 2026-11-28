@@ -112,7 +112,8 @@ def audit_file(
     require_key_order: bool = True,
     canonicalize_output: bool = False,
 ) -> Dict[str, Any]:
-    corpus = build_quarantine_corpus(extra_quarantine)
+    is_suite_d = input_path.resolve() == (Path(__file__).resolve().parent / "suite_d_sealed.jsonl").resolve()
+    corpus = build_quarantine_corpus(extra_quarantine, include_suite_d=not is_suite_d)
     q_norms = {k: normalize_text(v) for k, v in corpus.items()}
     q_grams = {k: char_ngrams(v, 5) for k, v in corpus.items()}
 
