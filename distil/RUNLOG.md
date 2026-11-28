@@ -12,7 +12,18 @@
 | Timestamp (UTC) | Step | Dataset / Job ID | Parent ID | Config | Dry-Run Cost | Status / Notes |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
 | `2026-11-28T22:06:21Z` | **DS1 Root Upload** | `849843bc-e1ee-41d1-8cb9-584bd2c02bb9` | — | `distil/ds1/config.yaml` | `$0.00` | `JOB_SUCCESS` — 28 clean gold seeds (`en1`/`uk1` quarantined & deleted, `ar5` rewritten, all 11 EVAL.md §2.2 fixes applied; `check_leakage=0/28`, `audit_data=28/28`). |
-| `2026-11-28T22:06:48Z` | **Set A Testgen (150 rows)** | `d38f01b9-f42a-45ea-83f7-f637a6cea35d` | `849843bc-e1ee-41d1-8cb9-584bd2c02bb9` | `distil/configs/config-testgen-150.yaml` | `$0.28` (`13,843` tok) | Launched (`generate_synthetic_data_test`, 150 rows, equal 5-lang distribution DE/EN/UK/TR/AR). |
+| `2026-11-28T22:06:48Z` | **Set A Testgen (150 rows)** | `d38f01b9-f42a-45ea-83f7-f637a6cea35d` | `849843bc-e1ee-41d1-8cb9-584bd2c02bb9` | `distil/configs/config-testgen-150.yaml` | `$0.28` (`13,843` tok) | **`JOB_SUCCESS`** — Generated 173 rows; deterministic `audit_data.py` kept **171/173 (98.8%)**, rejecting 2 bugs (line 138 `urgency=0` violation; line 146 invalid key `'bedbound'` in `medical`). `check_leakage.py`: **0/171** violations against stage space & Suite D! |
+| `2026-11-28T22:12:15Z` | **Suite D Sealed (40 traps)** | `eval/suite_d_sealed.jsonl` | — | `eval/build_suite_d.py` | `$0.00` | **SEALED** (`40/40` valid, 8 traps × 5 langs, 0 overlap with DS1/stage, registered in `check_leakage.py`). SHA-256: `eac1295b887c8b42bfd6ad0d905e92866ae9a862fb362af33f21cc3c64461dd5`. **DO NOT TOUCH UNTIL SUN 09:30.** |
+| `2026-11-28T22:17:25Z` | **DS1 + Clean Set A Root** | `2001f221-33be-4e13-9606-d73d37938c04` | — | `distil/ds1_set_a/config.yaml` | `$0.00` | **`JOB_SUCCESS`** — 28 clean gold seeds (`train.jsonl`) + 171 deterministically audited & canonicalized Set A rows (`test.jsonl`). |
+| `2026-11-28T22:17:30Z` | **Teacher Eval Round 1a** | `5f1085e7-0a31-48fc-8f8d-16f28fd29a9b` | `2001f221-33be-4e13-9606-d73d37938c04` | `zai.glm-5.3-low-thinking` | `$3.98` | Launched in parallel (noise check 1/2). |
+| `2026-11-28T22:17:35Z` | **Teacher Eval Round 1b** | `fbcdb86d-6add-48d6-9c67-abc0fdd85fbe` | `2001f221-33be-4e13-9606-d73d37938c04` | `zai.glm-5.3-low-thinking` | `$3.98` | Launched in parallel (noise check 2/2). |
+
+---
+
+## Set A 20-Row Manual Inspection Notes (`2026-11-28T22:17Z`)
+- **Quality:** Very high realism across all 5 languages (self-correcting Arabic voice transcript, Cyrillic + German Hinterhaus/OG code-switching, Turkish without diacritics, hypoglycemia/pet/neighbour traps).
+- **Deterministic Purifier Catch:** Caught 2/173 invalid rows (`line 138` urgency=0 violation, `line 146` `'bedbound'` placed inside `medical` instead of `mobility`), proving the value of `eval/audit_data.py`!
+- **Observation to check against Teacher Eval predictions:** On 3 English rows (`[17]`, `[18]`, `[19]`), phrases like `"food ok, water also ok"` / `"food is fine and water bottles enough"` were omitted instead of labelled `food: "no", water: "no"`. Check Teacher Eval predictions on `5f1085e7` / `fbcdb86d` — if the teacher outputs `"no"` consistently there, we confirm our negation convention is clear (or sharpen `"food is fine / water ok -> no"` in one line if needed before freezing prompt & launching smoke 128 + R1a/R1b!).
 | *(dry-run only)* | **Smoke Train (128 rows)** | *(pending Set A + Teacher freeze)* | `849843bc-e1ee-41d1-8cb9-584bd2c02bb9` | `distil/configs/config-smoke-128.yaml` | `$0.24` (`11,813` tok) | Priced via `--dry-run`; launch right after Set A audit & 2× Teacher eval prompt freeze. |
 
 ---
