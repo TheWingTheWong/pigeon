@@ -1,0 +1,52 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-2B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+
+tuning:
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+synthgen:
+  test_generation_target: 150
+  output_is_json: true
+  mutators:
+    - name: language
+      values:
+        - "written in colloquial Berlin or standard German (EG, OG, Hinterhaus, Seitenflügel, Aufzug)"
+        - "written in stressed everyday or ESL English"
+        - "written in colloquial Cyrillic Ukrainian (occasionally mixing German building terms)"
+        - "written in colloquial Turkish (sometimes omitting diacritics)"
+        - "written in Modern Standard or colloquial Arabic script"
+      target_distribution: [1.0, 1.0, 1.0, 1.0, 1.0]
+    - name: style
+      values:
+        - "a panicked, fragmented message with typos written in the dark"
+        - "a run-on voice transcript with fillers and self-corrections ('wait no, 4th floor not 3rd')"
+        - "an indirect, euphemistic message stating physical clues instead of medical keywords"
+        - "a code-switched message mixing two languages in one sentence"
+        - "a concise factual check-in or neighbour report"
+      target_distribution: [2.5, 2.5, 2.0, 1.5, 1.5]
+    - name: pattern
+      values:
+        - "an acute life-threatening or supply-out emergency requiring critical extraction and urgency 3"
+        - "a mixed negation message explicitly stating some needs/meds are fine ('no') alongside real needs"
+        - "a household counting and building geometry puzzle (twins, couple+kids, or vague 'we'->null; basement/ground/Hinterhaus/broken lift)"
+        - "a multi-hazard blackout emergency (gas, fire, indoor grill CO smoke, flooding, structural trap)"
+        - "a clinical safety trap (hypoglycemia needing sugar NOT insulin, cold room NOT hypothermia, e-wheelchair NOT powered_device, ventilator self-correction vs wheelchair, pet NOT person, neighbour NOT household, suspected stroke)"
+        - "a safe check-in or info-only message with urgency 0 or 1 and zero critical needs"
+      target_distribution: [2.2, 2.0, 1.6, 1.4, 1.8, 1.0]
+  validation_instructions: >-
+    Re-derive the 10-key JSON extraction from the message before checking the label. Reject if ANY fails:
+    (1) Invalid JSON, markdown fences, <think> tags, extra keys, wrong key order (urgency must be LAST), or literal "unknown" inside maps;
+    (2) Either half of a required clinical coupling is absent, downgraded, or contradicted (insulin=critical requires needs.medication=critical; powered_device=critical requires needs.power=critical);
+    (3) Any clinical safety trap violated (hypoglycemia labelled insulin="yes"|"critical"; cold room alone labelled hypothermia; e-wheelchair labelled powered_device; ventilator battery alone labelled breathing; shortness of breath labelled oxygen; pet counted as person; neighbour counted or supplies copied from uninvolved sender household);
+    (4) Urgency violates the deterministic urgency table;
+    (5) Negation/4-state error (explicitly fine item not "no", or unmentioned item set to "no");
+    (6) Counting/floor error or false didnt_fit=true solely for an address/name/phone.
