@@ -1,0 +1,50 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-2B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+
+tuning:
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+synthgen:
+  train_generation_target: 600
+  output_is_json: true
+  mutators:
+    - name: language
+      values:
+        - "written in colloquial Turkish (sometimes omitting diacritics, natural everyday blackout phrasing)"
+        - "written in colloquial Cyrillic Ukrainian (occasionally mixing German building terms like Hinterhaus, OG, Aufzug)"
+        - "written in colloquial Berlin or standard German (EG, OG, Hinterhaus, Seitenflügel, Aufzug)"
+        - "written in stressed everyday or ESL English"
+        - "written in Modern Standard or colloquial Arabic script"
+      target_distribution: [3.2, 3.0, 1.4, 1.2, 1.2]
+    - name: style
+      values:
+        - "a panicked, fragmented message with typos written in the dark"
+        - "a run-on voice transcript with fillers and self-corrections"
+        - "an indirect, euphemistic message stating physical clues instead of medical keywords"
+        - "a concise factual report or third-party neighbour report"
+      target_distribution: [3.0, 2.5, 2.5, 2.0]
+    - name: pattern
+      values:
+        - "an emergency involving an elderly or frail person (75+, grandma, grandpa, ninem, dedem, бабуся, дідусь, جدتي, Opa) with explicit mobility limits (cannot walk, cannot do stairs -> needs_help, or bedbound, or wheelchair)"
+        - "an immediate critical emergency (urgency=3) requiring critical transport, critical evacuation, active labour/pregnancy, strong gas leak, unconsciousness, severe hypothermia, severe burns/fire, or acute cardiac distress"
+        - "a mixed negation message explicitly stating food, water, or medication are fine ('no') alongside explicit needs for power, heat, cold hazard, or a factual information question"
+        - "a clinical safety trap (hypoglycemia needing sugar NOT insulin, cold room NOT hypothermia, e-wheelchair NOT powered_device, ventilator battery NOT breathing, pet NOT person, neighbour NOT household)"
+        - "a rare blackout hazard or overflow case (live electrical hazard, flooded basement floor -1, violence, mental crisis, trapped under structural collapse, courtyard building, or >15 people in a shelter)"
+      target_distribution: [3.0, 2.8, 1.8, 1.4, 1.0]
+  validation_instructions: >-
+    Re-derive the 10-key JSON extraction from the message before checking the label. Reject if ANY fails:
+    (1) Invalid JSON, markdown fences, <think> tags, missing/extra top-level keys (ALL 10 keys incl. empty {} required; urgency LAST), or literal "unknown" inside maps;
+    (2) Missed elderly_frail="yes" when an elderly/frail person (75+, grandma/grandpa/ninem/dedem/бабуся/Opa) is in the affected group, OR missed explicit mobility ("needs_help" when unable to walk/do stairs, "bedbound", "wheelchair", "trapped");
+    (3) Either half of a required clinical coupling is absent, downgraded, or contradicted (insulin=critical requires needs.medication=critical; powered_device=critical requires needs.power=critical);
+    (4) Any clinical safety trap violated (hypoglycemia labelled insulin="yes"|"critical"; cold room alone labelled hypothermia; e-wheelchair labelled powered_device; ventilator battery alone labelled breathing; shortness of breath labelled oxygen; pet counted as person; neighbour counted or supplies copied from uninvolved sender household);
+    (5) Urgency violates the deterministic urgency table, or any critical emergency (pregnancy labour, gas leak, unconscious, hypothermia, critical transport/evacuation) is downgraded;
+    (6) Negation/4-state error (explicitly fine food/water/medication not "no", or unmentioned item set to "no").
