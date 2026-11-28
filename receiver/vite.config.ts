@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -6,6 +7,11 @@ function offlinePrecacheSwPlugin(): Plugin {
   return {
     name: "pigeon-offline-precache-sw",
     apply: "build",
+    enforce: "post",
+    buildStart() {
+      // Remove stale hashed assets while preserving deploy metadata (.vercel, vercel.json)
+      rmSync(resolve(__dirname, "dist/assets"), { recursive: true, force: true });
+    },
     generateBundle(_options, bundle) {
       const assets = Object.keys(bundle)
         .filter((f) => !f.endsWith(".map") && f !== "sw.js")
@@ -78,6 +84,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    emptyOutDir: false,
     sourcemap: false,
     cssCodeSplit: false,
     rollupOptions: {

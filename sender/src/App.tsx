@@ -24,6 +24,7 @@ import { WireStrip } from "./components/WireStrip.js";
 import { ConfirmationCard } from "./components/ConfirmationCard.js";
 import { TransmitPanel } from "./components/TransmitPanel.js";
 import { DiffTheatre } from "./components/DiffTheatre.js";
+import { StageSlides } from "./components/StageSlides.js";
 
 const DEFAULT_TUNED_URL = "http://127.0.0.1:8080";
 const DEFAULT_BASE_URL = "http://127.0.0.1:8081";
@@ -56,7 +57,7 @@ export function App() {
 
   const [pulsingFields, setPulsingFields] = useState<string[]>([]);
   const [pulsingBytes, setPulsingBytes] = useState<number[]>([]);
-  const [diffOpen, setDiffOpen] = useState(false);
+  const [view, setView] = useState<"stage" | "diff" | "slides">("stage");
 
   const abortRef = useRef<AbortController | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
@@ -191,6 +192,17 @@ export function App() {
 
   const encoded = useMemo(() => encodePacket(packet), [packet]);
 
+  if (view === "slides") {
+    return (
+      <StageSlides
+        activePacket={hasExtracted ? packet : undefined}
+        activePacketBytes={hasExtracted ? encoded.bytes : undefined}
+        activePacketText={hasExtracted ? encoded.text : undefined}
+        onExit={() => setView("stage")}
+      />
+    );
+  }
+
   return (
     <main className="stage-shell">
       <header className="stage-header">
@@ -208,20 +220,42 @@ export function App() {
         </div>
 
         <div className="header-controls">
+          <div className="mode-switch" role="tablist" aria-label="Workspace view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "stage"}
+              className={`mode-tab${view === "stage" ? " active" : ""}`}
+              onClick={() => setView("stage")}
+            >
+              Stage App
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "diff"}
+              className={`mode-tab${view === "diff" ? " active-diff" : ""}`}
+              onClick={() => setView(view === "diff" ? "stage" : "diff")}
+            >
+              {view === "diff" ? "Fine-tune: OFF" : "Diff Theatre"}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              className="mode-tab"
+              onClick={() => setView("slides")}
+            >
+              Slides S1–S4
+            </button>
+          </div>
+
           <button
             type="button"
             className="btn"
             onClick={() => setMode(mode === "stage" ? "custom" : "stage")}
           >
             {mode === "stage" ? "Custom Walk-Up" : "Stage Scenario"}
-          </button>
-
-          <button
-            type="button"
-            className={`btn ${diffOpen ? "btn-toggle-active" : ""}`}
-            onClick={() => setDiffOpen(!diffOpen)}
-          >
-            {diffOpen ? "Fine-tune: OFF (Diff)" : "Fine-tune: ON"}
           </button>
         </div>
       </header>
@@ -326,7 +360,7 @@ export function App() {
         )}
       </section>
 
-      {diffOpen ? (
+      {view === "diff" ? (
         <DiffTheatre
           sourceMessage={activeSourceText}
           englishGloss={mode === "stage" ? scenario.englishGloss : customText}
@@ -334,7 +368,7 @@ export function App() {
           tunedUrl={tunedUrl}
           baseUrl={baseUrl}
           initialPigeonExtraction={hasExtracted ? extraction : null}
-          onClose={() => setDiffOpen(false)}
+          onClose={() => setView("stage")}
         />
       ) : (
         <>
