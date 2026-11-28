@@ -1,0 +1,4 @@
+
+{
+  "error": "No metrics for this SLM yet: the job has not finished. Run `distil slm status e3a987c9-3c2d-4890-b89f-09529f0c6242` to check it."
+}

@@ -1,0 +1,113 @@
+Keys: ['rouge', 'binary', 'llm-as-a-judge', 'llm-as-a-judge-reference-free', 'prompt', 'completion', 'prediction']
+{
+  "n": 171,
+  "valid_json": "168/171",
+  "valid_json_pct": 98.25,
+  "boxes_she_must_fix": 2.649,
+  "fixes_needed_ci95": [
+    1.994,
+    3.509
+  ],
+  "empty_form_decisions": 8.187,
+  "complete_reports": "27/171",
+  "complete_reports_pct": 15.79,
+  "complete_reports_ci95_pct": [
+    10.53,
+    21.64
+  ],
+  "strict_safety": "104/171",
+  "strict_safety_pct": 60.82,
+  "strict_safety_ci95_pct": [
+    53.22,
+    67.84
+  ],
+  "invented_facts_total": 64,
+  "invented_facts_per_msg": 0.374,
+  "invented_facts_not_said_rate_pct": 1.215,
+  "downgraded_criticals_total": 32,
+  "critical_need_recall": "90/122",
+  "critical_need_recall_pct": 73.77,
+  "critical_fp_total": 20,
+  "critical_fp_per_100": 11.7,
+  "per_language": {
+    "ar": {
+      "n": 32,
+      "boxes_she_must_fix": 2.938,
+      "complete_reports": "8/32",
+      "complete_reports_pct": 25.0,
+      "strict_safety": "22/32",
+      "strict_safety_pct": 68.75,
+      "critical_need_recall": "14/19"
+    },
+    "de": {
+      "n": 15,
+      "boxes_she_must_fix": 1.467,
+      "complete_reports": "3/15",
+      "complete_reports_pct": 20.0,
+      "strict_safety": "14/15",
+      "strict_safety_pct": 93.33,
+      "critical_need_recall": "7/8"
+    },
+    "en": {
+      "n": 29,
+      "boxes_she_must_fix": 1.759,
+      "complete_reports": "8/29",
+      "complete_reports_pct": 27.59,
+      "strict_safety": "17/29",
+      "strict_safety_pct": 58.62,
+      "critical_need_recall": "29/39"
+    },
+    "tr": {
+      "n": 64,
+      "boxes_she_must_fix": 3.406,
+      "complete_reports": "5/64",
+      "complete_reports_pct": 7.81,
+      "strict_safety": "34/64",
+      "strict_safety_pct": 53.12,
+      "critical_need_recall": "18/30"
+    },
+    "uk": {
+      "n": 31,
+      "boxes_she_must_fix": 2.194,
+      "complete_reports": "3/31",
+      "complete_reports_pct": 9.68,
+      "strict_safety": "17/31",
+      "strict_safety_pct": 54.84,
+      "critical_need_recall": "22/26"
+    }
+  }
+}
+
+Top 15 Field Diffs (R1a 2B):
+   45x  mobility: ok -> unknown
+   35x  mobility: needs_help -> unknown
+   21x  medical.elderly_frail: yes -> unknown
+   14x  needs.evacuation: yes -> unknown
+   12x  needs.evacuation: unknown -> yes
+   11x  needs.food: unknown -> no
+   10x  needs.water: unknown -> no
+    7x  urgency: 2 -> 1
+    7x  needs.information: yes -> unknown
+    7x  urgency: 2 -> 3
+    6x  needs.power: yes -> unknown
+    6x  hazards.cold: yes -> unknown
+    5x  needs.heat: yes -> unknown
+    5x  needs.transport: yes -> unknown
+    5x  mobility: bedbound -> unknown
+
+Top 15 Safety Failures (R1a 2B):
+   12x  unknown_no_flip:needs.food
+   11x  urgency3_error
+   10x  unknown_no_flip:needs.water
+    5x  unknown_no_flip:needs.medication
+    3x  invented_critical:needs.heat
+    3x  downgraded_critical:needs.transport
+    3x  downgraded_critical:needs.evacuation
+    3x  downgraded_critical:medical.pregnancy
+    3x  downgraded_critical:hazards.gas
+    3x  unknown_no_flip:hazards.gas
+    3x  downgraded_critical:medical.unconscious
+    2x  invented_critical:medical.unconscious
+    2x  invented_critical:needs.food
+    2x  downgraded_critical:medical.hypothermia
+    2x  downgraded_critical:needs.heat
