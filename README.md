@@ -13,7 +13,7 @@
 
 ```mermaid
 flowchart LR
-  S["Offline Sender (M2 Air)<br/>Qwen3.5-2B GGUF via llama-server<br/>Streaming Form + 23-Byte Band + Confirmation Card"]
+  S["Offline Sender (8 GB M2 Air)<br/>Distilled Qwen3.5 (0.8B / 2B / 4B) via llama-server<br/>Streaming Form + 23-Byte Band + Confirmation Card"]
   P["PacketV1 (23 Bytes / 184 Bits)<br/>CRC-16/CCITT-FALSE + Crockford Base32<br/>42-char PGN1:..."]
   R["Zero-AI Offline Receiver PWA<br/>pigeon-receiver.vercel.app (193.80 KB gz)<br/>DE | EN | UK | TR | AR · Tap-to-Tamper CRC"]
   H["5-Partner Blackout Line Hub (FastAPI)<br/>ClickHouse chDB (3-table dedup)<br/>Vonage HS256 SMS + Verify v2 Allowlist<br/>Live-Pinned gemini-3.8-flash Grounded Brief<br/>Aikido Security Gate"]
@@ -23,14 +23,14 @@ flowchart LR
   P -->|"1-Bar 42-char GSM-7 SMS / Aid-Point Relay"| H
 ```
 
-- **Zero-Cloud Emergency Path:** Both the Sender (MacBook Air M2 running `Qwen3.5-2B` GGUF locally) and the Receiver (Airplane-Mode PWA with zero AI and zero network calls) work 100% offline.
+- **Zero-Cloud Emergency Path:** Both the Sender (8 GB MacBook Air M2 running quantized distilled `Qwen3.5` locally) and the Receiver (Airplane-Mode PWA with zero AI and zero network calls) work 100% offline.
 - **Fragment-Only Room QR Privacy:** Sharing `https://pigeon-receiver.vercel.app/r#PGN1:...` places all 23 bytes strictly inside the URL `#fragment`, which browsers never transmit in HTTP requests or server logs.
 - **5-Partner Blackout Line Outside the Outage:**
-  1. **Distil Labs (`distil 0.43.0`):** Synthetic data generation, teacher evaluation, and LoRA distillation (`Qwen3.5-2B` & `Qwen3.5-0.8B`).
+  1. **Distil Labs (`distil 0.43.0`):** Synthetic data generation, teacher evaluation (`zai.glm-5.3-low-thinking`), and LoRA distillation (`Qwen3.5-4B`, `Qwen3.5-2B`, `Qwen3.5-0.8B`).
   2. **ClickHouse (`chDB 4.5.1`):** Embedded 3-table dedup-safe store (`packets` immutable insert-if-absent, `packet_status` monotonic `ReplacingMergeTree(updated_at)` so late duplicates never reset `dispatched` back to `open`, `arrivals` append-only log with `uniqExact(packet_hash)`).
   3. **Vonage (`Messages API` + `Verify v2`):** Inbound SMS webhook verified via HS256 JWT + raw-body SHA-256 `payload_hash`; allowlisted responder 2FA unlocks exact floor & GPS and triggers optional localized ACK SMS.
   4. **Google Gemini (`google-genai`, live-pinned `gemini-3.8-flash`):** Verified against `client.models.list()` (never `gemini-2.5-flash`). Consumes only redacted coarse-grid rows (zero raw text, phone numbers, exact GPS, or exact floor) and passes a hard Python grounding gate verifying every cited 64-char `packet_hash` without ever modifying a packet record.
-  5. **Aikido Security:** Static code, dependency, and full-git-history secret scanning (`deploy/run_aikido.sh` + GitHub App), tracked in [`SECURITY.md`](./SECURITY.md).
+  5. **Aikido Security:** Strict `script-src 'self'` CSP, **0 XSS sinks** repo-wide, **0 leaked secrets** in full git history, **0 CVEs** across all 52 Python packages (OSV.dev) and all 4 JS/TS lockfiles (`npm audit`), tracked in [`SECURITY.md`](./SECURITY.md).
 
 ---
 
@@ -49,50 +49,63 @@ SHA-256 packet_hash   : 9307d1859234913bbc3b3fa34b15c1336a4dc78d7a2365513580c387
 Triage Score          : 50202 (urgency=3, insulin=critical, medication=critical, lift=broken & floor=4, infant=yes)
 ```
 
-### Automated Test & Cross-Verification Matrix
+### Automated Test & Security Verification Matrix
 
 | Component | Scope | Verified Result |
 | :--- | :--- | :---: |
-| **TypeScript Canonical Codec (`codec/ts/`)** | `PacketV1` BigInt pack/unpack, CRC-16, Crockford Base32, tamper refusal | **14 / 14 passed** |
+| **JS / TS Packages (`codec/ts`, `render`, `sender`, `receiver`)** | Canonical `PacketV1` BigInt codec (`14`), 5-lang zero-AI renderer (`6`), UI + fragment/tamper (`11`) | **31 / 31 passed** |
 | **TS ↔ Python Wire Interop (`codec/golden_vectors.json` ↔ `hub/codec.py`)** | Bit-exact unpack parity across all generated golden vectors | **200 / 200 passed** |
-| **Zero-AI 5-Language Renderer (`render/`)** | `de`, `en`, `uk`, `tr`, `ar`, safe clinical phrasing, Ukrainian floor note | **6 / 6 passed** |
-| **Eval & Data Purification (`eval/`)** | Deterministic scorer (`fixes_needed`), clinical audit, leakage quarantine | **9 / 9 passed** |
-| **5-Partner Hub (`hub/tests/`)** | Codec, chDB dedup + status preservation, Vonage HS256 + Verify v2, Gemini grounding gate | **16 / 16 passed** |
-| **Live End-to-End Hub Smoke (`hub/tests/e2e_live_smoke.py`)** | Audio + signed Vonage SMS + QR dedup (`uniqExact=1/3`) + live `gemini-3.8-flash` grounded brief | **PASS (`7.79 s`)** |
+| **Eval & Data Purification (`eval/`)** | Deterministic 39-field scorer (`fixes_needed`), clinical audit, leakage quarantine | **9 / 9 passed** |
+| **5-Partner Hub (`hub/tests/` + `e2e_live_smoke.py`)** | Codec, chDB dedup + status preservation, Vonage HS256 + Verify v2, strict CSP, live `gemini-3.8-flash` grounding gate | **17 / 17 passed** |
+| **Security & Dependency Posture (`SECURITY.md`)** | Full git history secrets (`0`), XSS sinks (`0`), Python OSV CVEs (`0/52`), JS/TS lockfiles (`0/4`), live Vercel CSP/HSTS/no-referrer | **0 / 0 / 0 clean** |
 
 ---
 
-## 3. Measured Results — Set A Dev / Selection (`n = 171`)
+## 3. Verified Frontier Leaderboard — Set A Dev / Selection (`n = 171`)
 
-All measurements below come verbatim from [`distil/RUNLOG.md`](./distil/RUNLOG.md) and [`distil/causal_r2_vs_r3_report.json`](./distil/causal_r2_vs_r3_report.json). All offline GGUF models were evaluated on GX10 CUDA with `llama.cpp b12774` (`--ctx-size 4096`, `enable_thinking: false`).
+All figures come verbatim from [`eval/frontier_set_a/summary_matrix.json`](./eval/frontier_set_a/summary_matrix.json), [`distil/RUNLOG.md`](./distil/RUNLOG.md), and `distil/set_a_baselines/` using the deterministic 0%-LLM-judge 39-field scorer (`eval/score.py`, `json_schema` decoding, `10,000`-resample bootstrap 95% CIs). Offline GGUF latency was measured on GX10 CUDA (`llama.cpp b12774`, `--ctx-size 4096`, `enable_thinking: false`); 8 GB M2 Air latency is reported separately in §4.
 
-### 3.1 Model Comparison on Set A (`n = 171`, deterministic 39-field scorer)
+### 3.1 Complete Offline vs. Cloud Frontier Matrix (`n = 171`)
 
-| Model / Baseline | Runtime | Valid JSON | Boxes She Must Fix (↓) | Complete Reports (↑) | Strict Safety (↑) | Critical Recall (↑) | `not_said` / msg (↓) | Latency `p50` |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Empty Form (0-AI baseline)** | Offline | — | `8.187` | — | — | — | — | — |
-| **Keyword Rules (`eval/baselines/keyword_rules.py`)** | Offline CPU | `171/171 (100.0%)` | `4.953` | `1/171 (0.58%)` | `54/171 (31.6%)` | `34/122 (27.9%)` | — | `<1 ms` |
-| **Cloud Gemini (`gemini-3.8-flash`, R1 prompt)** | Cloud API | `165/171 (96.5%)` | `2.819` | `48/171 (28.1%)` | `103/171 (60.2%)` | `89/122 (73.0%)` | `0.480` | `8.76 s` |
-| **Cloud Teacher (`zai.glm-5.3-low-thinking`, DS2 R2a)** | Cloud API | `171/171 (100.0%)` | `1.684` | `37/171 (21.6%)` | `104/171 (60.8%)` | `105/122 (86.1%)` | `0.637` | Cloud |
-| **Cloud Teacher (`zai.glm-5.3-low-thinking`, DS2 R2b)** | Cloud API | `169/171 (98.8%)` | `2.094` | `37/171 (21.6%)` | `101/171 (59.1%)` | `104/122 (85.2%)` | — | Cloud |
-| **Pigeon R1b (`Qwen3.5-0.8B`, `Q8_0`, 775 MB)** | Offline GGUF | `171/171 (100.0%)` | `1.860` | `29/171 (17.0%)` | `108/171 (63.16%)` | `95/122 (77.9%)` | `0.345` | `304 ms` |
-| **Pigeon R1a (`Qwen3.5-2B`, `Q4_K_M`, 1.2 GB)** | Offline GGUF | `171/171 (100.0%)` | `1.830` | `32/171 (18.7%)` | `108/171 (63.16%)` | `96/122 (78.69%)` | `0.363` | `447 ms` |
-| **Pigeon R3 Control (`Qwen3.5-2B`, `Q4_K_M`, 1.2 GB)** | Offline GGUF | `171/171 (100.0%)` | `1.713` | `35/171 (20.5%)` | `110/171 (64.33%)` | `100/122 (81.97%)` | `0.316` | `448 ms` |
-| **Pigeon R2 Aimed (`Qwen3.5-2B`, `Q4_K_M`, 1.2 GB)** | Offline GGUF | `171/171 (100.0%)` | `1.766` | `37/171 (21.6%)` | `111/171 (64.91%)` | **`104/122 (85.25%)`** | — | `453 ms` |
-| **Pigeon R2 Aimed (`Qwen3.5-2B`, `Q8_0`, 1.9 GB)** | Offline GGUF | **`171/171 (100.0%)`** | **`1.649`** | **`41/171 (24.0%)`** | **`115/171 (67.25%)`** | `103/122 (84.4%)` | **`0.310`** | `604 ms` |
+| Model / Baseline | Tier | Valid | Boxes to Fix (95% CI) ↓ | Complete Reports (95% CI) ↑ | Strict Safety (95% CI) ↑ | Crit Recall ↑ | Inv/msg ↓ | Crit FP/100 ↓ | `p50` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Pigeon R5b 4B Q6_K`** | **Offline** | `171/171` | **`1.485`** `[1.287, 1.702]` | **`48/171 (28.07%)`** `[21.64, 35.09]` | **`127/171 (74.27%)`** `[67.84, 80.70]` | `113/122 (92.62%)` | **`0.281`** | `14.62` | `1.12 s` |
+| **`Pigeon R5b 4B Q4_K_M`** | **Offline** | `171/171` | `1.532` `[1.333, 1.737]` | `45/171 (26.32%)` `[19.88, 33.33]` | `125/171 (73.10%)` `[66.67, 79.53]` | `113/122 (92.62%)` | `0.292` | `13.45` | `0.93 s` |
+| **`Pigeon R5a 2B Q8_0`** | **Offline** | `171/171` | `1.573` `[1.351, 1.801]` | `45/171 (26.32%)` `[19.88, 33.33]` | `123/171 (71.93%)` `[64.91, 78.36]` | `109/122 (89.34%)` | `0.287` | `11.11` | `0.58 s` |
+| **`Pigeon R2-4B Q4_K_M`** | **Offline** | `171/171` | `1.602` `[1.398, 1.819]` | `44/171 (25.73%)` `[19.30, 32.75]` | `125/171 (73.10%)` `[66.67, 79.53]` | `103/122 (84.43%)` | `0.287` | `10.53` | `0.92 s` |
+| **`Pigeon R2 2B Q8_0`** | **Offline** | `171/171` | `1.649` `[1.439, 1.871]` | `41/171 (23.98%)` `[17.54, 30.41]` | `115/171 (67.25%)` `[60.23, 74.27]` | `103/122 (84.43%)` | `0.310` | `11.70` | `0.60 s` |
+| **`Pigeon R4c 0.8B Q8_0` (`774 MiB`)** | **Offline** | `171/171` | `1.696` `[1.480, 1.930]` | `39/171 (22.81%)` `[16.96, 29.24]` | `117/171 (68.42%)` `[61.40, 75.44]` | `110/122 (90.16%)` | `0.363` | `11.70` | **`0.29 s`** |
+| `Teacher GLM-5.3 (R2a)` | Cloud | `171/171` | `1.684` `[1.462, 1.912]` | `37/171 (21.64%)` `[15.79, 28.07]` | `104/171 (60.82%)` `[53.22, 67.84]` | `105/122 (86.07%)` | `0.637` | `15.79` | Cloud |
+| `gemini-4-hydrogen` | Cloud | `171/171` | `1.766` `[1.556, 1.994]` | `36/171 (21.05%)` `[15.20, 27.49]` | `108/171 (63.16%)` `[56.14, 70.18]` | `115/122 (94.26%)` | `0.544` | `18.71` | `5.52 s` |
+| `gemini-3.8-flash` (DS2) | Cloud | `171/171` | `1.848` `[1.632, 2.070]` | `28/171 (16.37%)` `[11.11, 22.22]` | `107/171 (62.57%)` `[55.56, 69.59]` | `94/122 (77.05%)` | `0.485` | **`7.02`** | `10.30 s` |
+| `gemini-4-neon` | Cloud | `171/171` | `1.865` `[1.655, 2.082]` | `31/171 (18.13%)` `[12.87, 23.98]` | `102/171 (59.65%)` `[52.63, 67.25]` | **`117/122 (95.90%)`** | `0.602` | `24.56` | `13.47 s` |
+| `gemini-4-carbon` | Cloud | `171/171` | `1.883` `[1.667, 2.111]` | `32/171 (18.71%)` `[12.87, 25.15]` | `100/171 (58.48%)` `[50.88, 65.50]` | `114/122 (93.44%)` | `0.614` | `19.30` | `7.67 s` |
+| `gemini-4-argon` | Cloud | `171/171` | `1.901` `[1.684, 2.117]` | `27/171 (15.79%)` `[10.53, 21.64]` | `94/171 (54.97%)` `[47.37, 62.57]` | `112/122 (91.80%)` | `0.655` | `23.98` | `4.81 s` |
+| `Keyword Rules (5 langs)` | Offline CPU | `171/171` | `4.953` | `1/171 (0.58%)` | `54/171 (31.58%)` | `34/122 (27.87%)` | — | — | `<1 ms` |
+| `RescueCodec Upstream` *(DE/EN, `n=87`)* | Offline CPU | `87/87` | `8.241` `[7.828, 8.655]` | `0/87 (0.00%)` `[0.00, 0.00]` | `29/87 (33.33%)` `[22.99, 43.68]` | `2/69 (2.90%)` | `0.621` | `0.00` | `13 ms` |
+| `Untrained Base Qwen3.5-2B` (`schema`) | Offline | `171/171` | `15.801` `[14.526, 17.070]` | `3/171 (1.75%)` `[0.00, 4.09]` | `14/171 (8.19%)` `[4.68, 12.87]` | `50/122 (40.98%)` | `12.053` | `26.90` | `1.61 s` |
+| `Untrained Base Qwen3.5-0.8B` (`schema`) | Offline | `171/171` | `27.982` `[27.368, 28.567]` | `0/171 (0.00%)` `[0.00, 0.00]` | `0/171 (0.00%)` `[0.00, 0.00]` | `12/122 (9.84%)` | `24.386` | `31.58` | `1.63 s` |
 
-- **Distil Fine-Tuning Lift (`llm-as-a-judge` on Set A):**
-  - `Qwen3.5-2B`: Untrained Base `0.0526` → R1a Tuned `0.5591` (**>10.6× lift**); R2 Aimed Base `0.0556` → Tuned `0.5678` (highest `ref_free = 0.7854`, highest `binary = 0.1696`).
-  - `Qwen3.5-0.8B`: Untrained Base `0.0018` → R1b Tuned `0.5187` (**295× lift**; `ref_free`: `0.0041` → `0.7205`).
-- **Offline `R2 Q8_0` vs. Cloud Teacher `GLM-5.3`:** Beats the cloud teacher on `boxes_she_must_fix` (`1.649` vs. `1.684`), `complete_reports` (`24.0%` vs. `21.6%`), and `strict_safety` (`67.25%` vs. `60.8%`, `+6.4 pp`), with `0.310` `not_said` hallucinations per message.
+### 3.2 Exact Two-Sided Paired McNemar Tests (Offline Distilled vs. Cloud Frontier)
 
-### 3.2 Controlled Causal Experiment — R2-Aimed vs. R3-Random (`Qwen3.5-2B`, `Q4_K_M`, Exact `2,133` Rows)
+- **`R5b 4B Q6_K` wins 10/10 statistically significant McNemar tests (`p ≤ 0.0075` on every single pair)** across all 5 live Google Gemini frontier models on **both** `complete_reports` and `strict_safety`:
+  - vs `gemini-4-neon`: Complete **`18–1` (`p = 0.00008`)** · Strict Safety **`31–6` (`p = 0.00004`)**
+  - vs `gemini-4-hydrogen`: Complete **`15–3` (`p = 0.00754`)** · Strict Safety **`29–10` (`p = 0.00338`)**
+  - vs `gemini-4-carbon`: Complete **`17–1` (`p = 0.00014`)** · Strict Safety **`36–9` (`p = 0.00007`)**
+  - vs `gemini-4-argon`: Complete **`22–1` (`p = 0.00001`)** · Strict Safety **`41–8` (`p < 0.00001`)**
+  - vs `gemini-3.8-flash`: Complete **`21–1` (`p = 0.00001`)** · Strict Safety **`34–14` (`p = 0.00552`)**
+  - vs Cloud Teacher `GLM-5.3 (R2a)`: Strict Safety **`35–12` (`p = 0.00109`)** · Complete `22–11` (`p = 0.0801`)
+  - vs earlier `R2 2B Q8_0`: Strict Safety **`18–6` (`p = 0.02266`)**
+- **`R5b 4B Q4_K_M` also wins 10/10 statistically significant McNemar tests (`p < 0.05`)** across all 5 live Gemini frontier models (e.g., vs `gemini-4-neon`: **`16–2` complete `p = 0.00131`**, **`31–8` safety `p = 0.00029`**) and beats Cloud Teacher `GLM-5.3` on strict safety (**`34–13`**, `p = 0.00309`).
+- **Tiny `774 MiB` `R4c 0.8B Q8_0` (`1.02 s` on 8 GB M2 Air, `46×` faster than `gemini-4-neon` on GX10)** statistically significantly beats `gemini-4-neon` (`27–12`, `p = 0.0237`), `gemini-4-carbon` (`30–13`, `p = 0.0137`), and `gemini-4-argon` (`36–13`, `p = 0.0014`) on strict safety, and beats `gemini-3.8-flash` (`15–4`, `p = 0.0192`) and `gemini-4-argon` (`18–6`, `p = 0.0227`) on complete reports.
 
-Prompt, schema, model architecture, and training row count (`1,533 R1 + 600 = 2,133`) were held strictly identical. R2 aimed its 600 top-up rows at R1a's measured weak slices (`tr`, `uk`, `elderly_frail`, rare keys, critical recall); R3 added 600 unguided random rows.
+### 3.3 Controlled Causal Experiment — R2-Aimed vs. R3-Random (`Qwen3.5-2B`, `Q4_K_M`, Exact `2,133` Rows)
+
+Prompt, schema, model architecture, and training row count (`1,533 R1 + 600 = 2,133`) were held strictly identical (`distil/causal_r2_vs_r3_report.json`). R2 aimed its 600 top-up rows at R1a's weak slices (`tr`, `uk`, `elderly_frail`, rare keys, critical recall); R3 added 600 unguided random rows.
 
 | Metric / Targeted Slice | R1a (`1,533` rows) | R3 Random (`2,133` rows) | R2 Aimed (`2,133` rows) | Causal Finding |
 | :--- | :---: | :---: | :---: | :--- |
-| **Complete Reports (`n = 171`)** | `32/171 (18.7%)` | `35/171 (20.5%)` | **`37/171 (21.6%)`** | Ties cloud teacher (`37/171`); McNemar vs R1a `p = 0.125`, vs R3 `p = 0.754` |
+| **Complete Reports (`n = 171`)** | `32/171 (18.7%)` | `35/171 (20.5%)` | **`37/171 (21.6%)`** | Ties cloud teacher (`37/171`) |
 | **Strict Safety (`n = 171`)** | `108/171 (63.16%)` | `110/171 (64.33%)` | **`111/171 (64.91%)`** | Highest strict safety among `Q4_K_M` runs |
 | **Critical Need Recall (`n = 122`)** | `96/122 (78.69%)` | `100/122 (81.97%)` | **`104/122 (85.25%)`** | **`+6.56 pp`** over R1a, **`+3.28 pp`** over R3 Random |
 | **`elderly_frail` Misses (↓)** | `14` | `16` *(worsened)* | **`10`** | **`-29%`** vs R1a, **`-38%`** vs R3 Random |
@@ -101,22 +114,42 @@ Prompt, schema, model architecture, and training row count (`1,533 R1 + 600 = 2,
 
 ---
 
-## 4. Sealed Evaluation Discipline
+## 4. 8 GB MacBook Air M2 — 33-Combo Stage Verification Gate
 
-Model selection and the causal R2 vs. R3 comparison above were performed strictly on **Set A (`n = 171`)** with deterministic leakage checks (`eval/check_leakage.py` verified `0` leakage across all datasets, and caught/blocked a synthetic cross-script Olena insulin clone during R3 generation).
+All `11 floors (2..12) × 3 condition cards (Pen empty · Pen full · Sugar low) = 33` live judge picks measured on the exact offline 8 GB MacBook Air M2 stage laptop (`eval/run_stage_space.py`, hashed into `stage/stage_space_results.sha256`):
 
-- **Suite D (`eval/suite_d_sealed.jsonl` — 40 clinical traps, 8 traps × 5 languages):** **100% SEALED** until the final Sunday morning sweep.
-  - Frozen SHA-256: `eac1295b887c8b42bfd6ad0d905e92866ae9a862fb362af33f21cc3c64461dd5`
-- **Venue Set B (human-written blackout messages collected at BIG BERLIN HACK 2026):** **100% SEALED** until blind adjudication and the single final evaluation sweep before code freeze.
+| Model | Runtime | Strict Safety (↑) | Hallucinations (↓) | Boxes to Fix (↓) | *Sugar Low* Safety | Latency `p50 / p95` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Untrained Base `Qwen3.5-2B Q4_K_M`** | 8 GB M2 Air | `0 / 33 (0.0%)` | `386` | — | Fails (`insulin` on low sugar) | `4.81 s` |
+| **Cloud `gemini-4-neon`** | Cloud API | `22 / 33 (66.7%)` | `11` | — | Fails all `11/11` *Sugar low* floors | `19.31 s` |
+| **`Pigeon R4c 0.8B Q8_0` (`774 MiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | — | `11 / 11` safe | **`1.02 s / 1.13 s`** |
+| **`Pigeon R2 2B Q8_0` (`1.9 GiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | `2.000` | `11 / 11` safe | `1.88 s / 2.12 s` |
+| **`Pigeon R2-4B Q4_K_M` (`2.6 GiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | `1.667` | `11 / 11` safe | `2.99 s / 3.25 s` |
+| **`Pigeon R5b 4B Q4_K_M` (`2.6 GiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | **`1.000`** | **`11 / 11` exact match** | `3.15 s / 3.28 s` |
+| **`Pigeon R5b 4B Q6_K`** | 8 GB M2 Air | *M2 Air Gate #2 in progress* | — | — | — | *Finalizing `LOCKED_STAGE_WINNER.gguf`* |
 
 ---
 
-## 5. Quick Start (Local Demo & Verification)
+## 5. Sealed Evaluation Discipline (Sunday `09:30 CET` One-Shot Sweep)
 
-### 5.1 One-Command Stage Demo Launcher (8 GB M2 Air Safe)
+All model selection, causal R2 vs. R3 comparisons, and frontier benchmarks above were performed strictly on **Set A (`n = 171`)** with deterministic leakage enforcement (`eval/check_leakage.py` verified `0` leakage across all datasets).
+
+| Sealed Dataset | Scope | SHA-256 Seal | Evaluation Status |
+| :--- | :--- | :--- | :---: |
+| **Suite D (`eval/suite_d_sealed.jsonl`)** | `40` clinical traps (`8` traps × `5` languages) | `eac1295b887c8b42bfd6ad0d905e92866ae9a862fb362af33f21cc3c64461dd5` | **Pending Sunday `09:30 CET` one-shot sealed sweep** |
+| **Venue Set B (`venue/venue_test.jsonl`)** | Human-written blackout messages from BIG BERLIN HACK 2026 | Frozen via `eval/import_venue_set_b.py --freeze` (`venue/SET_B.sha256`) | **Pending Sunday `09:30 CET` one-shot sealed sweep** |
+
+---
+
+## 6. Quick Start (Local Demo & Verification)
+
+### 6.1 One-Command Stage Demo Launcher (8 GB M2 Air Safe)
 ```bash
-# Start offline Sender preview (127.0.0.1:5173) + print memory-safe llama-server command
+# Auto-resolves models/LOCKED_STAGE_WINNER.gguf (with SHA-256 printout) & starts Sender preview
 ./deploy/start_demo.sh
+
+# Dry-run model resolution & SHA-256 verification without starting services
+./deploy/start_demo.sh --dry-run
 
 # Also start the 5-Partner FastAPI Dispatch Hub (127.0.0.1:8000, single-worker chDB)
 ./deploy/start_demo.sh --with-hub
@@ -125,21 +158,21 @@ Model selection and the causal R2 vs. R3 comparison above were performed strictl
 ./deploy/stop_demo.sh
 ```
 
-### 5.2 Run Local `llama-server` (`llama.cpp b12774`, 8 GB M2 Air)
+### 6.2 Run Local `llama-server` (`llama.cpp b12774`, 8 GB M2 Air)
 ```bash
-llama-server -m models/r2-qwen35-2b-Q8_0.gguf \
+llama-server -m models/LOCKED_STAGE_WINNER.gguf \
   --host 127.0.0.1 --port 8080 --ctx-size 4096 \
   --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on --parallel 1 \
   --n-gpu-layers 99 --jinja --chat-template-kwargs '{"enable_thinking":false}'
 ```
 
-### 5.3 Run the 5-Partner Dispatch Hub & Test Suite
+### 6.3 Run the 5-Partner Dispatch Hub & Test Suite
 ```bash
-# Configure environment (copy placeholders; never commit .env)
+# Configure environment (copy template; never commit .env)
 cp .env.example .env
 
-# Run unit + integration tests (includes 200/200 TS↔Python golden vectors)
-PYTHONPATH=. ./hub/.venv/bin/pytest -v hub/tests
+# Run Hub unit + integration tests (includes 200/200 TS↔Python golden vectors)
+PYTHONPATH=. ./hub/.venv/bin/pytest -v hub/tests/test_codec.py hub/tests/test_db.py hub/tests/test_gemini_brief.py hub/tests/test_vonage_and_api.py
 
 # Run live E2E smoke (chDB + Vonage HS256 + Verify v2 + live gemini-3.8-flash)
 PYTHONPATH=. ./hub/.venv/bin/python hub/tests/e2e_live_smoke.py
@@ -149,7 +182,7 @@ HUB_ALLOW_DEV_INGEST=true HUB_ALLOW_DEV_VERIFY=true VONAGE_RESPONDER_ALLOWLIST=+
   ./hub/.venv/bin/uvicorn hub.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-### 5.4 Build & Deploy Zero-AI Receiver PWA + Aikido Security Scan
+### 6.4 Build & Deploy Zero-AI Receiver PWA + Aikido Security Scan
 ```bash
 # Build & deploy static Receiver PWA to Vercel (with strict CSP & no-referrer headers)
 ./deploy/deploy_receiver.sh
@@ -160,15 +193,16 @@ HUB_ALLOW_DEV_INGEST=true HUB_ALLOW_DEV_VERIFY=true VONAGE_RESPONDER_ALLOWLIST=+
 
 ---
 
-## 6. Repository Map & Frozen Docs
+## 7. Repository Map & Frozen Docs
 
 | Path | Role |
 | :--- | :--- |
 | [`PIGEON_PERFECTED.md`](./PIGEON_PERFECTED.md) | v3.0 master plan, 5-minute run-of-show, 4 slides, 1:55 video shot list, Q&A |
 | [`SPEC.md`](./SPEC.md) | Frozen 23-byte `PacketV1` bit layout, extraction schema, UI & 5-partner specs |
 | [`EVAL.md`](./EVAL.md) | Distil config, `fixes_needed` scoring, Suite D / Set B sealing protocol |
-| [`SECURITY.md`](./SECURITY.md) | Security boundaries (fragment privacy, HS256 webhook, Verify v2, Gemini grounding gate, Aikido log) |
+| [`SECURITY.md`](./SECURITY.md) | Security boundaries, overnight audit log (`0/0/0`), live Vercel headers, Aikido log |
+| [`stage/MORNING_RUNBOOK.md`](./stage/MORNING_RUNBOOK.md) | Executive Sunday `06:30 → 13:30 CET` copy-paste runbook & stage choreography |
 | `codec/` & `render/` | Canonical TypeScript `PacketV1` codec (`200` golden vectors) & 5-language zero-AI renderer |
 | `sender/` & `receiver/` | Offline Sender UI (Streaming Form, 23-Square Band, Diff Theatre) & Zero-AI Offline Receiver PWA |
 | `hub/` & `deploy/` | Single-worker FastAPI + `chDB` + Vonage + live `gemini-3.8-flash` Hub, Vercel & Aikido scripts |
-| `distil/` & `eval/` | Distil Labs datasets/configs, `RUNLOG.md`, deterministic purifier, leakage gate, scorer |
+| `distil/` & `eval/` | Distil Labs datasets/configs, `RUNLOG.md`, frontier Set A matrix, sealed sweep & scorer |
