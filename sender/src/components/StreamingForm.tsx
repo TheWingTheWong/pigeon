@@ -145,6 +145,7 @@ export function StreamingForm({
               <button
                 key={key}
                 type="button"
+                aria-label={`${en.medicalShort[key]}: ${state}`}
                 className={`field-box state-${state}${pulse ? " just-updated" : ""}`}
                 onClick={() => toggleMedical(key)}
               >
@@ -167,6 +168,7 @@ export function StreamingForm({
               <button
                 key={key}
                 type="button"
+                aria-label={`${en.hazardsShort[key]}: ${state}`}
                 className={`field-box state-${state}${pulse ? " just-updated" : ""}`}
                 onClick={() => toggleHazard(key)}
               >
@@ -189,6 +191,7 @@ export function StreamingForm({
               <button
                 key={key}
                 type="button"
+                aria-label={`${en.needsShort[key]}: ${state}`}
                 className={`field-box state-${state}${pulse ? " just-updated" : ""}`}
                 onClick={() => toggleNeed(key)}
               >

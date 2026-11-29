@@ -20,6 +20,7 @@ export interface StageSlidesProps {
   activePacketBytes?: Uint8Array;
   activePacketText?: string;
   metrics?: ScoreboardMetrics;
+  initialSlide?: 1 | 2 | 3 | 4;
   onExit: () => void;
 }
 
@@ -28,9 +29,10 @@ export function StageSlides({
   activePacketBytes,
   activePacketText,
   metrics = scoreboardData as ScoreboardMetrics,
+  initialSlide = 1,
   onExit,
 }: StageSlidesProps) {
-  const [slide, setSlide] = useState<1 | 2 | 3 | 4>(1);
+  const [slide, setSlide] = useState<1 | 2 | 3 | 4>(initialSlide);
   const [chirping, setChirping] = useState(false);
 
   const golden = useMemo(() => decodePacket(OLENA_GOLDEN_TEXT), []);

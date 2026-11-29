@@ -195,6 +195,7 @@ export function DiffTheatre({
             </div>
           </div>
 
+          <div style={{ overflowX: "auto" }}>
           <table className="diff-table">
             <thead>
               <tr>
@@ -228,6 +229,7 @@ export function DiffTheatre({
               ))}
             </tbody>
           </table>
+          </div>
         </>
       ) : (
         <div style={{ color: "#9aa4b2", fontSize: 16, padding: "18px 0" }}>

@@ -235,10 +235,18 @@ textarea {
 @media (max-width: 560px) {
   .wire-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 4px;
+    gap: 3px;
   }
   .wire-cell {
     min-height: 36px;
+  }
+  .wire-cell-hex {
+    font-size: 10px;
+  }
+  .action-btn {
+    padding: 11px 6px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 }
 
@@ -567,7 +575,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 
 .tamper-prefix {
@@ -575,16 +583,16 @@ textarea {
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 
 .tamper-tile {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  width: 28px;
-  height: 32px;
-  border-radius: 5px;
+  min-width: 32px;
+  height: 36px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);

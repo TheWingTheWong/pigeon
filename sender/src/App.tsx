@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BUILDING_PART_VALUES,
+  LIFT_VALUES,
+  MOBILITY_VALUES,
   encodePacket,
   extractionToPacket,
   fieldToByteIndices,
@@ -173,6 +176,35 @@ export function App() {
     } else if (field === "urgency") {
       handleEditExtraction(
         { ...extraction, urgency: ((extraction.urgency + 1) % 4) as ExtractionV1["urgency"] },
+        field
+      );
+    } else if (field === "people") {
+      const next =
+        extraction.people === null ? 1 : extraction.people >= 15 ? null : extraction.people + 1;
+      handleEditExtraction({ ...extraction, people: next }, field);
+    } else if (field === "floor") {
+      const next =
+        extraction.floor === null ? 0 : extraction.floor >= 12 ? null : extraction.floor + 1;
+      handleEditExtraction({ ...extraction, floor: next }, field);
+    } else if (field === "lift") {
+      const idx = LIFT_VALUES.indexOf(extraction.lift);
+      handleEditExtraction(
+        { ...extraction, lift: LIFT_VALUES[(idx + 1) % LIFT_VALUES.length]! },
+        field
+      );
+    } else if (field === "mobility") {
+      const idx = MOBILITY_VALUES.indexOf(extraction.mobility);
+      handleEditExtraction(
+        { ...extraction, mobility: MOBILITY_VALUES[(idx + 1) % MOBILITY_VALUES.length]! },
+        field
+      );
+    } else if (field === "building_part") {
+      const idx = BUILDING_PART_VALUES.indexOf(extraction.building_part);
+      handleEditExtraction(
+        {
+          ...extraction,
+          building_part: BUILDING_PART_VALUES[(idx + 1) % BUILDING_PART_VALUES.length]!,
+        },
         field
       );
     }
