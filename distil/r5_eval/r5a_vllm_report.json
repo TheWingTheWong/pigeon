@@ -1,0 +1,42 @@
+{
+  "n": 171,
+  "valid_json": "170/171",
+  "valid_json_pct": 99.42,
+  "boxes_she_must_fix": 1.842,
+  "fixes_needed_ci95": [
+    1.462,
+    2.392
+  ],
+  "empty_form_decisions": 8.187,
+  "complete_reports": "41/171",
+  "complete_reports_pct": 23.98,
+  "complete_reports_ci95_pct": [
+    17.54,
+    30.41
+  ],
+  "strict_safety": "119/171",
+  "strict_safety_pct": 69.59,
+  "strict_safety_ci95_pct": [
+    62.57,
+    76.61
+  ],
+  "invented_facts_total": 45,
+  "invented_facts_per_msg": 0.263,
+  "invented_facts_not_said_rate_pct": 0.854,
+  "downgraded_criticals_total": 21,
+  "critical_need_recall": "101/122",
+  "critical_need_recall_pct": 82.79,
+  "critical_fp_total": 20,
+  "critical_fp_per_100": 11.7,
+  "per_language": {
+    "unknown": {
+      "n": 171,
+      "boxes_she_must_fix": 1.842,
+      "complete_reports": "41/171",
+      "complete_reports_pct": 23.98,
+      "strict_safety": "119/171",
+      "strict_safety_pct": 69.59,
+      "critical_need_recall": "101/122"
+    }
+  }
+}

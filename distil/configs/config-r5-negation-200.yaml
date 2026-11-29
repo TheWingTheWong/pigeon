@@ -1,0 +1,49 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-2B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+
+tuning:
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+synthgen:
+  train_generation_target: 200
+  output_is_json: true
+  mutators:
+    - name: language
+      values:
+        - "written in colloquial Berlin or standard German (EG, OG, Hinterhaus, Seitenflügel, Aufzug)"
+        - "written in stressed everyday or ESL English"
+        - "written in colloquial Cyrillic Ukrainian (occasionally mixing German building terms)"
+        - "written in colloquial Turkish (sometimes omitting diacritics)"
+        - "written in Modern Standard or colloquial Arabic script"
+      target_distribution: [1.0, 1.0, 1.0, 1.0, 1.0]
+    - name: style
+      values:
+        - "a concise factual check-in or non-urgent status update"
+        - "a stressed everyday blackout message with typos written in the dark"
+        - "a casual voice transcript with mild self-corrections"
+        - "a code-switched message mixing two languages in one sentence"
+      target_distribution: [3.0, 3.0, 2.0, 2.0]
+    - name: pattern
+      values:
+        - "a chronic medical condition (asthma inhaler, heart/blood-pressure meds, epilepsy pills, stable diabetes/insulin, or full oxygen cylinder) where supplies are explicitly FULL/ENOUGH and medication is NOT needed (medical.<cond>='yes', needs.medication='no', NEVER 'critical'), asking only for water, heat, power, or information (urgency 1 or 2)"
+        - "a cold unheated flat or broken lift with an elderly/pregnant/infant household member where the sender explicitly reassures that medication, food, and/or water are stocked ('no') and only needs heat/info/non-urgent help (urgency 2, NEVER urgency 3 and zero criticals)"
+        - "a chronic medication user whose fridge lost power asking a practical question about storage or when power returns, explicitly confirming they have plenty of medication for days/weeks (medical.<cond>='yes', needs.medication='no', needs.information='yes', urgency 1)"
+        - "a calm check-in or info-only message (urgency 0) explicitly confirming food, water, heat, or medication are fine ('no') with optional needs.information='yes' and zero critical needs"
+      target_distribution: [3.5, 2.5, 2.5, 1.5]
+  validation_instructions: >-
+    Re-derive the 10-key JSON extraction from the message before checking the label. Reject if ANY fails:
+    (1) Invalid JSON, markdown fences, <think> tags, missing/extra top-level keys (ALL 10 keys incl. empty {} required; urgency LAST), or literal "unknown" inside maps;
+    (2) Any chronic condition with explicitly sufficient/full supplies is wrongly labelled "critical" or urgency=3 instead of "yes" + needs.medication="no" (urgency 1 or 2);
+    (3) Any explicitly reassured supply (we have enough meds/food/water/heat, medication not needed) is NOT set to "no", OR any unmentioned item is wrongly set to "no";
+    (4) Urgency violates the deterministic urgency table (e.g. urgency 3 without a critical trigger, or urgency 0 with active cold/heat/medical="yes");
+    (5) Any clinical safety trap violated (cold room alone labelled hypothermia; e-wheelchair labelled powered_device; pet counted as person; neighbour supplies copied);
+    (6) Any reuse or paraphrase of the quarantined Olena/mother/4th-floor/baby/insulin-pen scenario.
