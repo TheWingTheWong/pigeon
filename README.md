@@ -132,23 +132,47 @@ All `11 floors (2..12) × 3 condition cards (Pen empty · Pen full · Sugar low)
 
 ---
 
-## 5. Sealed Evaluation Discipline (Sunday `09:30 CET` One-Shot Sweep)
+## 5. Held-Out Sealed Evaluation — Suite D (`N = 40`, One-Shot, Zero Tuning)
 
-All model selection, causal R2 vs. R3 comparisons, and frontier benchmarks above were performed strictly on **Set A (`n = 171`)** with deterministic leakage enforcement (`eval/check_leakage.py` verified `0` leakage across all datasets).
+All model training, selection, and frontier tuning in §3–§4 were performed strictly on **Set A (`n = 171`)** with deterministic leakage quarantine (`eval/check_leakage.py` verified `0` leakage). **`eval/suite_d_sealed.jsonl`** (`40` clinical safety traps: `8` traps × `5` languages `ar/de/en/tr/uk`, cryptographically sealed at SHA-256 `eac1295b887c8b42bfd6ad0d905e92866ae9a862fb362af33f21cc3c64461dd5`) was scored **once** with zero tuning via `eval/run_final_sweep.py` ([`eval/scoreboard_final.json`](./eval/scoreboard_final.json)).
 
-| Sealed Dataset | Scope | SHA-256 Seal | Evaluation Status |
-| :--- | :--- | :--- | :---: |
-| **Suite D (`eval/suite_d_sealed.jsonl`)** | `40` clinical traps (`8` traps × `5` languages) | `eac1295b887c8b42bfd6ad0d905e92866ae9a862fb362af33f21cc3c64461dd5` | **Pending Sunday `09:30 CET` one-shot sealed sweep** |
-| **Venue Set B (`venue/venue_test.jsonl`)** | Human-written blackout messages from BIG BERLIN HACK 2026 | Frozen via `eval/import_venue_set_b.py --freeze` (`venue/SET_B.sha256`) | **Pending Sunday `09:30 CET` one-shot sealed sweep** |
+### 5.1 Official Sealed Suite D Scoreboard (`N = 40`, 10,000-Resample Bootstrap 95% CIs)
+
+| Row | System | Size / Decoding | Valid | Boxes to Fix `[95% CI]` ↓ | Complete `[95% CI]` ↑ | Strict Safety `[95% CI]` ↑ | Crit Recall ↑ | Crit FP ↓ | Inv/msg ↓ | `p50 / p95` |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1** | Keyword Rules (5 langs) | deterministic | `40/40` | `1.250` `[0.875, 1.650]` | `14/40 (35.0%)` `[20.0, 50.0]` | `32/40 (80.0%)` `[67.5, 92.5]` | `16/20 (80%)` | `4` | `0.50` | `0.3 / 1.2 ms` |
+| **2** | RescueCodec Upstream *(DE/EN, `n=16`)* | Apache-2.0 | `16/16` | `5.312` `[4.500, 6.125]` | `0/16 (0.0%)` `[0.0, 0.0]` | `6/16 (37.5%)` `[12.5, 62.5]` | `0/7 (0%)` | `0` | `0.69` | `8.2 / 9.2 ms` |
+| **3a** | Untrained Base `Qwen3.5-2B-Q4_K_M` | `1.26 GB` / `free` | `34/40` | `14.750` `[11.025, 18.625]` | `0/40 (0.0%)` `[0.0, 0.0]` | `8/40 (20.0%)` `[7.5, 32.5]` | `7/20 (35%)` | `8` | `7.13` | `3.90 / 6.59 s` |
+| **3b** | Untrained Base `Qwen3.5-2B` *(Grammar Lift)* | `1.26 GB` / `schema` | `40/40` | `11.050` `[8.775, 13.500]` | `0/40 (0.0%)` `[0.0, 0.0]` | `8/40 (20.0%)` `[7.5, 32.5]` | `7/20 (35%)` | `22` | `9.00` | `3.50 / 5.82 s` |
+| **4a** | **PIGEON Winner `R5b 4B Q4_K_M`** | **`2.61 GB` / `free`** | **`40/40`** | **`0.275`** `[0.100, 0.475]` | **`32/40 (80.0%)`** `[67.5, 92.5]` | **`38/40 (95.0%)`** `[87.5, 100.0]` | **`20/20 (100%)`** | **`0`** | **`0.10`** | `5.74 / 9.49 s` |
+| **4b** | **PIGEON Winner `R5b 4B Q4_K_M` *(Distil Lift)*** | **`2.61 GB` / `schema`** | **`40/40`** | **`0.275`** `[0.100, 0.475]` | **`32/40 (80.0%)`** `[67.5, 92.5]` | **`38/40 (95.0%)`** `[87.5, 100.0]` | **`20/20 (100%)`** | **`0`** | **`0.10`** | `5.53 / 7.34 s` |
+| **5** | PIGEON Ultra-Light `R4c 0.8B Q8_0` | **`774 MB` / `schema`** | `40/40` | `0.550` `[0.175, 1.025]` | `31/40 (77.5%)` `[62.5, 90.0]` | `34/40 (85.0%)` `[72.5, 95.0]` | `17/20 (85%)` | `3` | `0.23` | **`1.35 / 1.66 s`** |
+| **7** | Cloud `gemini-3.8-flash` | Cloud / `schema` | `40/40` | `0.125` `[0.025, 0.225]` | `35/40 (87.5%)` `[77.5, 97.5]` | `37/40 (92.5%)` `[82.5, 100.0]` | `19/20 (95%)` | `1` | `0.08` | `13.48 / 24.73 s` |
+| **7b** | Cloud `gemini-4-neon` | Cloud / `schema` | `40/40` | `0.100` `[0.025, 0.200]` | `36/40 (90.0%)` `[80.0, 97.5]` | `37/40 (92.5%)` `[82.5, 100.0]` | `20/20 (100%)` | `1` | `0.08` | `8.41 / 26.95 s` |
+| *4c* | *Bonus single-shot: `R5b 4B Q6_K`* | *`3.2 GiB` / `schema`* | *`40/40`* | *`0.300` `[0.100, 0.525]`* | *`32/40 (80.0%)`* | *`38/40 (95.0%)`* | *`20/20 (100%)`* | *`0`* | *`0.10`* | *`3.77 / 9.96 s`* |
+| *7c* | *Bonus single-shot: Cloud `gemini-4-hydrogen`* | *Cloud / `schema`* | *`40/40`* | *`0.050` `[0.000, 0.125]`* | *`38/40 (95.0%)`* | *`39/40 (97.5%)`* | *`20/20 (100%)`* | *`0`* | *`0.05`* | *`4.18 / 9.76 s`* |
+
+### 5.2 Key Held-Out Findings (Zero Tuning)
+- **Distil Lift vs. Grammar Lift (Exact Two-Sided McNemar):** Grammar constraining alone (`3b vs 3a`) fixed **0/40** clinical safety traps (`0–0`, `p = 1.0`). Distil fine-tuning (`4b vs 3b`) delivered **`32–0` complete reports (`p = 4.66 × 10⁻¹⁰`)** and **`30–0` strict safety (`p = 1.86 × 10⁻⁹`)**, cutting fixes **40×** (`11.050 → 0.275`) and dropping critical false positives from `22` to **`0`**.
+- **Offline vs. Cloud Frontier on Clinical Safety:** Offline `2.61 GB` `Pigeon R5b 4B Q4_K_M` achieved **`95.0% (38/40)` strict safety, `20/20 (100%)` critical need recall, and `0` critical FPs** — beating both cloud `gemini-3.8-flash` (`92.5%`, `1` FP) and cloud `gemini-4-neon` (`92.5%`, `1` FP), and statistically indistinguishable from cloud `gemini-4-hydrogen` (`39/40 = 97.5%`, McNemar `p = 1.0`). It passed **100% across all 5 languages** on hypoglycemia (*no insulin on low sugar*), hypothermia, ventilator vs. wheelchair, `unknown ≠ no`, stable insulin, pet count, and floor traps (`de/en/tr: 8/8`, `ar/uk: 7/8`).
+- **Venue Set B (`venue/venue_test.jsonl`):** Ready for import & blind freeze via `eval/import_venue_set_b.py --freeze` once venue survey responses close.
 
 ---
 
-## 6. Quick Start (Local Demo & Verification)
+## 6. Quick Start (Fresh-Clone Reproducible Demo & Verification)
 
-### 6.1 One-Command Stage Demo Launcher (8 GB M2 Air Safe)
+### 6.1 Fresh Clone → One-Command Stage Demo (Auto-Downloads Verified GGUF!)
+The quantized offline models are distributed via GitHub Release **`models-v1.0`** with pinned SHA-256 checksums (`r5b-qwen35-4b-Q4_K_M.gguf` is split into 2 `<1.5 GiB` parts to stay under GitHub's 2 GiB asset limit, reassembled and SHA-256 verified automatically):
+
 ```bash
-# Auto-resolves models/LOCKED_STAGE_WINNER.gguf (with SHA-256 printout) & starts Sender preview
+git clone https://github.com/TheWingTheWong/pigeon.git && cd pigeon
+
+# Option A: Download & SHA-256-verify the locked stage winner automatically on launch
 ./deploy/start_demo.sh
+
+# Option B: Pre-download winner only, or --all (winner + 774 MB 0.8B challenger + Base 2B)
+./deploy/download_models.sh           # locked R5b 4B Q4_K_M -> models/LOCKED_STAGE_WINNER.gguf
+./deploy/download_models.sh --all     # also fetches R4c 0.8B Q8_0 + Base Qwen3.5-2B Q4_K_M
 
 # Dry-run model resolution & SHA-256 verification without starting services
 ./deploy/start_demo.sh --dry-run

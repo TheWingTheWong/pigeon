@@ -121,17 +121,25 @@ describe("Incremental Streaming Partial-JSON Parser", () => {
 });
 
 describe("StageSlides & Scoreboard JSON Contract (eval/run_final_sweep.py)", () => {
-  it("keeps repo sender/src/scoreboard.json honest (all nulls before Sunday sweep)", () => {
+  it("matches the sealed Suite D sweep numbers written to eval/scoreboard_final.json", () => {
     expect(scoreboardJson).toEqual({
+      datasetLabel: "Sealed Suite D (Clinical Safety, N=40)",
+      sampleCount: 40,
+      baseFixes: 11.05,
+      pigeonFixes: 0.28,
+      teacherFixes: 0.12,
+    });
+  });
+
+  it("renders all 4 slides cleanly with pre-sweep null metrics and populated Sunday sweep payload, with zero exclamation marks", () => {
+    const nullMetrics: ScoreboardMetrics = {
       datasetLabel: null,
       sampleCount: null,
       baseFixes: null,
       pigeonFixes: null,
       teacherFixes: null,
-    });
-  });
+    };
 
-  it("renders all 4 slides cleanly with pre-sweep null metrics and populated Sunday sweep payload, with zero exclamation marks", () => {
     // S1: When power and signal die.
     const htmlS1 = renderToStaticMarkup(
       <StageSlides initialSlide={1} metrics={scoreboardJson as ScoreboardMetrics} onExit={() => {}} />
@@ -143,27 +151,21 @@ describe("StageSlides & Scoreboard JSON Contract (eval/run_final_sweep.py)", () 
 
     // S2 (pre-sweep honest null state)
     const htmlS2Null = renderToStaticMarkup(
-      <StageSlides initialSlide={2} metrics={scoreboardJson as ScoreboardMetrics} onExit={() => {}} />
+      <StageSlides initialSlide={2} metrics={nullMetrics} onExit={() => {}} />
     );
     expect(htmlS2Null).toContain("Boxes she must fix.");
     expect(htmlS2Null).toContain("Awaiting final measurement");
     expect(htmlS2Null).not.toContain("!");
 
-    // S2 (populated payload matching eval/run_final_sweep.py build_ui_scoreboard_payload())
-    const populated: ScoreboardMetrics = {
-      datasetLabel: "Sealed Suite D (Clinical Safety, N=40)",
-      sampleCount: 40,
-      baseFixes: 8.4,
-      pigeonFixes: 0.0,
-      teacherFixes: 0.35,
-    };
+    // S2 (real sealed Suite D payload matching eval/run_final_sweep.py build_ui_scoreboard_payload())
+    const populated: ScoreboardMetrics = scoreboardJson as ScoreboardMetrics;
     const htmlS2Pop = renderToStaticMarkup(
       <StageSlides initialSlide={2} metrics={populated} onExit={() => {}} />
     );
     expect(htmlS2Pop).toContain("Boxes she must fix.");
-    expect(htmlS2Pop).toContain("8.40");
-    expect(htmlS2Pop).toContain("0.00");
-    expect(htmlS2Pop).toContain("Cloud teacher 0.35");
+    expect(htmlS2Pop).toContain("11.05");
+    expect(htmlS2Pop).toContain("0.28");
+    expect(htmlS2Pop).toContain("Cloud teacher 0.12");
     expect(htmlS2Pop).not.toContain("Awaiting final measurement");
     expect(htmlS2Pop).not.toContain("!");
 

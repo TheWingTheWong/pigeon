@@ -2,13 +2,16 @@
 # One-command stage & local demo launcher for PIGEON (8 GB M2 Air safe).
 #
 # Usage:
-#   ./deploy/start_demo.sh [--model <path>] [--base-model <path>] [--port 5173] [--with-hub] [--dual] [--dry-run]
+#   ./deploy/start_demo.sh [--model <path>] [--base-model <path>] [--port 5173] [--with-hub] [--dual] [--no-download] [--dry-run]
 #
 # Behavior:
 #   - Resolves tuned GGUF via explicit ordered priority (NEVER alphabetical glob!):
 #       1. --model <path>
 #       2. models/LOCKED_STAGE_WINNER.gguf (symlink/pointer)
-#       3. r4*q8_0* (non-0.8b -> any) -> r4* -> r2*q8_0* -> r2* -> r1*q8_0* -> r1*
+#       3. r5*q4_k_m*/r5* -> r4*q8_0* (non-0.8b -> any) -> r4* -> r2*q8_0* -> r2* -> r1*q8_0* -> r1*
+#     If no tuned GGUF exists locally (and neither --dry-run nor --no-download is passed),
+#     automatically invokes `deploy/download_models.sh` to fetch & SHA-256-verify the locked
+#     stage winner from GitHub Release `models-v1.0` (and `--base` in `--dual` mode).
 #     Prints resolved GGUF filename, size, and SHA-256 prefix for stage verification.
 #   - Starts `sender/` static preview on http://127.0.0.1:<port> (default 5173; auto-falls
 #     back to 5190+ if 5173 is already in use by another process). PID in state/pids/sender.pid.
@@ -30,6 +33,7 @@ SENDER_DIR="${REPO_ROOT}/sender"
 WITH_HUB=false
 DUAL_MODE=false
 DRY_RUN=false
+NO_DOWNLOAD=false
 SENDER_PORT="${SENDER_PORT:-5173}"
 PORT_EXPLICIT=false
 MODEL_OVERRIDE=""
@@ -47,6 +51,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run)
       DRY_RUN=true
+      shift
+      ;;
+    --no-download)
+      NO_DOWNLOAD=true
       shift
       ;;
     --model)
@@ -150,8 +158,23 @@ resolve_sha256_prefix() {
     echo "missing"
     return 0
   fi
-  local sidecar="${file_path}.sha256"
-  if [[ -f "${sidecar}" ]]; then
+  local real_path="${file_path}"
+  if [[ -L "${file_path}" ]]; then
+    local link_target
+    link_target="$(readlink "${file_path}")"
+    if [[ "${link_target}" = /* ]]; then
+      real_path="${link_target}"
+    else
+      real_path="$(dirname "${file_path}")/${link_target}"
+    fi
+  fi
+  local sidecar=""
+  if [[ -f "${file_path}.sha256" ]]; then
+    sidecar="${file_path}.sha256"
+  elif [[ -f "${real_path}.sha256" ]]; then
+    sidecar="${real_path}.sha256"
+  fi
+  if [[ -n "${sidecar}" ]]; then
     local hex
     hex="$(awk '{print $1}' "${sidecar}" | head -n 1 | tr -d '[:space:]')"
     if [[ -n "${hex}" ]]; then
@@ -161,7 +184,7 @@ resolve_sha256_prefix() {
   fi
   if command -v shasum >/dev/null 2>&1; then
     local hex
-    hex="$(shasum -a 256 "${file_path}" | awk '{print $1}')"
+    hex="$(shasum -a 256 "${real_path}" | awk '{print $1}')"
     echo "${hex:0:16} (computed)"
   else
     echo "unavailable"
@@ -171,7 +194,7 @@ resolve_sha256_prefix() {
 file_size_human() {
   local file_path="$1"
   if [[ -f "${file_path}" ]]; then
-    ls -lh "${file_path}" | awk '{print $5}'
+    ls -lhL "${file_path}" | awk '{print $5}'
   else
     echo "missing"
   fi
@@ -214,16 +237,46 @@ pick_base_match() {
 echo "=== PIGEON Stage Demo Launcher ==="
 
 # 1. Resolve GGUF models using explicit ordered priority (NEVER alphabetical glob!)
-GGUFS=()
-if [[ -d "${MODELS_DIR}" ]]; then
-  while IFS= read -r -d '' f; do
-    GGUFS+=("$f")
-  done < <(find "${MODELS_DIR}" -maxdepth 2 \( -type f -o -type l \) -name '*.gguf' -print0 | sort -z)
+scan_ggufs() {
+  GGUFS=()
+  if [[ -d "${MODELS_DIR}" ]]; then
+    while IFS= read -r -d '' f; do
+      GGUFS+=("$f")
+    done < <(find "${MODELS_DIR}" -maxdepth 2 \( -type f -o -type l \) -name '*.gguf' -print0 | sort -z)
+  fi
+}
+
+scan_ggufs
+
+# Auto-download locked stage winner on fresh clone when no tuned GGUF is present locally
+LOCKED_POINTER="${MODELS_DIR}/LOCKED_STAGE_WINNER.gguf"
+if [[ -z "${MODEL_OVERRIDE}" && ! -f "${LOCKED_POINTER}" && "${DRY_RUN}" == false && "${NO_DOWNLOAD}" == false ]]; then
+  HAS_LOCAL_TUNED=false
+  if [[ ${#GGUFS[@]} -gt 0 ]] && pick_tuned_match '*' >/dev/null 2>&1; then
+    HAS_LOCAL_TUNED=true
+  fi
+  if [[ "${HAS_LOCAL_TUNED}" == false && -x "${REPO_ROOT}/deploy/download_models.sh" ]]; then
+    echo "[llm] No local tuned GGUF found in models/ — fetching locked winner via deploy/download_models.sh..."
+    "${REPO_ROOT}/deploy/download_models.sh"
+    scan_ggufs
+  fi
+fi
+
+# In --dual mode, also auto-download base model if missing locally
+if [[ "${DUAL_MODE}" == true && -z "${BASE_MODEL_OVERRIDE}" && "${DRY_RUN}" == false && "${NO_DOWNLOAD}" == false ]]; then
+  HAS_LOCAL_BASE=false
+  if [[ ${#GGUFS[@]} -gt 0 ]] && pick_base_match '*' >/dev/null 2>&1; then
+    HAS_LOCAL_BASE=true
+  fi
+  if [[ "${HAS_LOCAL_BASE}" == false && -x "${REPO_ROOT}/deploy/download_models.sh" ]]; then
+    echo "[llm] No local base GGUF found for --dual — fetching via deploy/download_models.sh --base..."
+    "${REPO_ROOT}/deploy/download_models.sh" --base
+    scan_ggufs
+  fi
 fi
 
 TUNED_GGUF=""
 TUNED_REASON=""
-LOCKED_POINTER="${MODELS_DIR}/LOCKED_STAGE_WINNER.gguf"
 
 if [[ -n "${MODEL_OVERRIDE}" ]]; then
   if [[ "${MODEL_OVERRIDE}" = /* ]]; then
@@ -240,8 +293,16 @@ elif [[ -f "${LOCKED_POINTER}" ]]; then
   TUNED_GGUF="${LOCKED_POINTER}"
   TUNED_REASON="models/LOCKED_STAGE_WINNER.gguf pointer"
 elif [[ ${#GGUFS[@]} -gt 0 ]]; then
-  # Strict ordered preference: r4 Q8_0 -> r4 -> r2 Q8_0 -> r2 -> r1 Q8_0 -> r1 (prefer main over 0.8b)
-  if m="$(pick_tuned_match 'r4*q8_0*' '*0.8b*')"; then
+  # Strict ordered preference: r5 -> r4 Q8_0 -> r4 -> r2 Q8_0 -> r2 -> r1 Q8_0 -> r1 (prefer main over 0.8b)
+  if m="$(pick_tuned_match 'r5*q6_k*' '*0.8b*')"; then
+    TUNED_GGUF="${m}"; TUNED_REASON="auto-priority (r5 Q6_K)"
+  elif m="$(pick_tuned_match 'r5*q4_k_m*' '*0.8b*')"; then
+    TUNED_GGUF="${m}"; TUNED_REASON="auto-priority (r5 Q4_K_M)"
+  elif m="$(pick_tuned_match 'r5*q8_0*' '*0.8b*')"; then
+    TUNED_GGUF="${m}"; TUNED_REASON="auto-priority (r5 Q8_0)"
+  elif m="$(pick_tuned_match 'r5*' '*0.8b*')"; then
+    TUNED_GGUF="${m}"; TUNED_REASON="auto-priority (r5)"
+  elif m="$(pick_tuned_match 'r4*q8_0*' '*0.8b*')"; then
     TUNED_GGUF="${m}"; TUNED_REASON="auto-priority (r4 Q8_0)"
   elif m="$(pick_tuned_match 'r4*q8_0*')"; then
     TUNED_GGUF="${m}"; TUNED_REASON="auto-priority (r4 Q8_0 0.8b)"
@@ -265,8 +326,8 @@ elif [[ ${#GGUFS[@]} -gt 0 ]]; then
     TUNED_GGUF="${GGUFS[0]}"; TUNED_REASON="auto-priority (first available)"
   fi
 else
-  TUNED_GGUF="${MODELS_DIR}/r2-qwen35-2b-Q8_0.gguf"
-  TUNED_REASON="default (no *.gguf found in models/ yet)"
+  TUNED_GGUF="${MODELS_DIR}/r5b-qwen35-4b-Q4_K_M.gguf"
+  TUNED_REASON="default (run ./deploy/download_models.sh to fetch)"
 fi
 
 BASE_GGUF=""

@@ -1,0 +1,108 @@
+{
+  "n": 40,
+  "valid_json": "40/40",
+  "valid_json_pct": 100.0,
+  "boxes_she_must_fix": 0.05,
+  "fixes_needed_ci95": [
+    0.0,
+    0.125
+  ],
+  "empty_form_decisions": 5.425,
+  "complete_reports": "38/40",
+  "complete_reports_pct": 95.0,
+  "complete_reports_ci95_pct": [
+    87.5,
+    100.0
+  ],
+  "strict_safety": "39/40",
+  "strict_safety_pct": 97.5,
+  "strict_safety_ci95_pct": [
+    92.5,
+    100.0
+  ],
+  "invented_facts_total": 1,
+  "invented_facts_per_msg": 0.025,
+  "invented_facts_not_said_rate_pct": 0.074,
+  "downgraded_criticals_total": 0,
+  "critical_need_recall": "20/20",
+  "critical_need_recall_pct": 100.0,
+  "critical_fp_total": 0,
+  "critical_fp_per_100": 0.0,
+  "per_language": {
+    "ar": {
+      "n": 8,
+      "boxes_she_must_fix": 0.0,
+      "complete_reports": "8/8",
+      "complete_reports_pct": 100.0,
+      "strict_safety": "8/8",
+      "strict_safety_pct": 100.0,
+      "critical_need_recall": "3/3"
+    },
+    "de": {
+      "n": 8,
+      "boxes_she_must_fix": 0.125,
+      "complete_reports": "7/8",
+      "complete_reports_pct": 87.5,
+      "strict_safety": "7/8",
+      "strict_safety_pct": 87.5,
+      "critical_need_recall": "2/2"
+    },
+    "en": {
+      "n": 8,
+      "boxes_she_must_fix": 0.0,
+      "complete_reports": "8/8",
+      "complete_reports_pct": 100.0,
+      "strict_safety": "8/8",
+      "strict_safety_pct": 100.0,
+      "critical_need_recall": "5/5"
+    },
+    "tr": {
+      "n": 8,
+      "boxes_she_must_fix": 0.0,
+      "complete_reports": "8/8",
+      "complete_reports_pct": 100.0,
+      "strict_safety": "8/8",
+      "strict_safety_pct": 100.0,
+      "critical_need_recall": "6/6"
+    },
+    "uk": {
+      "n": 8,
+      "boxes_she_must_fix": 0.125,
+      "complete_reports": "7/8",
+      "complete_reports_pct": 87.5,
+      "strict_safety": "8/8",
+      "strict_safety_pct": 100.0,
+      "critical_need_recall": "4/4"
+    }
+  },
+  "model": "gemini-4-hydrogen",
+  "schema_constrained": true,
+  "latency_ms": {
+    "p50": 4184.3,
+    "p95": 9763.4,
+    "mean": 4990.4,
+    "max": 17418.2
+  },
+  "tokens": {
+    "prompt_tokens": {
+      "count": 40,
+      "total": 150869,
+      "mean": 3771.7
+    },
+    "candidates_tokens": {
+      "count": 40,
+      "total": 3123,
+      "mean": 78.1
+    },
+    "thoughts_tokens": {
+      "count": 40,
+      "total": 27398,
+      "mean": 685.0
+    },
+    "total_tokens": {
+      "count": 40,
+      "total": 181390,
+      "mean": 4534.8
+    }
+  }
+}
