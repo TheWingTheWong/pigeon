@@ -604,6 +604,18 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
             q6k_sd_report_path if q6k_sd_report_path.exists() else sm_path,
         ),
     ]
+    r6_seta_path = REPO_ROOT / "distil" / "r6_eval" / "r6_gx10_q4km" / "set_a_report.json"
+    if r6_seta_path.exists():
+        ablation_specs.append(
+            (
+                "R6 `Qwen3.5-4B Q4_K_M` *(61-label consensus; not promoted: 11/33 stage halluc)*",
+                "`2.55 GiB`",
+                _unwrap_report(_load_json(r6_seta_path)),
+                None,
+                None,
+                r6_seta_path,
+            )
+        )
 
     for label, footprint, seta_m, sd_m, st_m, art_path in ablation_specs:
         seta_col = (

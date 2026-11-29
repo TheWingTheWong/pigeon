@@ -66,6 +66,7 @@
 | R5a `Qwen3.5-2B Q8_0` | `1.87 GiB` | `1.573` · `26.3%` · `71.9%` | — | — | [`distil/r5_eval/r5a_gx10_q8_0/set_a_preds_schema.jsonl`](../distil/r5_eval/r5a_gx10_q8_0/set_a_preds_schema.jsonl) |
 | R2 `Qwen3.5-4B Q4_K_M` | `2.55 GiB` | `1.602` · `25.7%` · `73.1%` | — | `33/33` (`0` halluc) · `2.99 s` | [`distil/r2_4b_eval/stage_space_r2_4b_q4km_air.jsonl`](../distil/r2_4b_eval/stage_space_r2_4b_q4km_air.jsonl) |
 | R5b `Qwen3.5-4B Q6_K` | `3.18 GiB` | `1.485` · `28.1%` · `74.3%` | `0.300` · `38/40 (95.0%)` | `33/33` (`0` halluc) · `3.79 s` | [`eval/final_sweep_preds/suite_d/row4c_r5b_4b_q6k_schema_report.json`](final_sweep_preds/suite_d/row4c_r5b_4b_q6k_schema_report.json) |
+| R6 `Qwen3.5-4B Q4_K_M` *(61-label consensus; not promoted: 11/33 stage halluc)* | `2.55 GiB` | `1.520` · `25.7%` · `74.8%` | — | — | [`distil/r6_eval/r6_gx10_q4km/set_a_report.json`](../distil/r6_eval/r6_gx10_q4km/set_a_report.json) |
 
 ### 4.2 Causal Data-Mixture Ablation — R2 Aimed vs. R3 Random (`Qwen3.5-2B Q4_K_M`, Exact `2,133` Rows · [`distil/causal_r2_vs_r3_report.json`](../distil/causal_r2_vs_r3_report.json))
 

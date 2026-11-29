@@ -1,7 +1,7 @@
 # PIGEON — Sunday Morning Executive Runbook (`06:30 CET → 13:30 CET`)
 
 > **Event:** BIG BERLIN HACK 2026 · Sun 29 Nov 2026  
-> **Milestones:** Morning Wake `06:30` · Hard Code Freeze `10:30` · Target Submit `13:30` (Hard `14:00`) · Finals `15:30`  
+> **Milestones:** Morning Wake `06:30` · Hard Code Freeze `12:00` · Target Submit `13:30` (Hard `14:00`) · Finals `15:30`  
 > **Repo Visibility Rule:** `TheWingTheWong/pigeon` is **PRIVATE** — **DO NOT flip public until explicitly commanded.**
 
 ---
