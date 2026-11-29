@@ -51,7 +51,21 @@ from eval.schema_utils import (
     validate_schema,
 )
 
-DEFAULT_TRAIN_JSONL = REPO_ROOT / "distil" / "ds2_r2_aimed" / "train.jsonl"
+TRAIN_CORPUS_PRIORITY = (
+    REPO_ROOT / "distil" / "ds2_r5_balanced" / "train.jsonl",
+    REPO_ROOT / "distil" / "ds2_r4_aimed" / "train.jsonl",
+    REPO_ROOT / "distil" / "ds2_r2_aimed" / "train.jsonl",
+)
+
+
+def _default_train_jsonl() -> Path:
+    for candidate in TRAIN_CORPUS_PRIORITY:
+        if candidate.exists():
+            return candidate
+    return TRAIN_CORPUS_PRIORITY[-1]
+
+
+DEFAULT_TRAIN_JSONL = _default_train_jsonl()
 DEFAULT_OUT_JSONL = REPO_ROOT / "venue" / "venue_test.jsonl"
 DEFAULT_ADJUDICATION_MD = REPO_ROOT / "venue" / "ADJUDICATION.md"
 DEFAULT_SHA256_PATH = REPO_ROOT / "venue" / "SET_B.sha256"

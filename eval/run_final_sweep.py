@@ -57,15 +57,31 @@ DEFAULT_SET_B_SHA = REPO_ROOT / "venue" / "SET_B.sha256"
 DEFAULT_SCHEMA = REPO_ROOT / "codec" / "extraction.schema.json"
 DEFAULT_JOB_DESC = REPO_ROOT / "distil" / "ds1" / "job_description.json"
 DEFAULT_BASE_MODEL = REPO_ROOT / "models" / "qwen3.5-2b-base-Q4_K_M.gguf"
+_WINNER_LOCKED = REPO_ROOT / "models" / "LOCKED_STAGE_WINNER.gguf"
 _WINNER_Q8 = REPO_ROOT / "models" / "r2-qwen35-2b-Q8_0.gguf"
 _WINNER_Q4 = REPO_ROOT / "models" / "r2-qwen35-2b-Q4_K_M.gguf"
-DEFAULT_WINNER_MODEL = _WINNER_Q8 if _WINNER_Q8.exists() else _WINNER_Q4
-DEFAULT_CHALLENGER_MODEL = REPO_ROOT / "models" / "r1b-qwen35-0.8b-Q8_0.gguf"
+DEFAULT_WINNER_MODEL = (
+    _WINNER_LOCKED if _WINNER_LOCKED.exists() else (_WINNER_Q8 if _WINNER_Q8.exists() else _WINNER_Q4)
+)
+_CHALLENGER_R4C = REPO_ROOT / "models" / "r4c-qwen35-0.8b-Q8_0.gguf"
+_CHALLENGER_R1B = REPO_ROOT / "models" / "r1b-qwen35-0.8b-Q8_0.gguf"
+DEFAULT_CHALLENGER_MODEL = _CHALLENGER_R4C if _CHALLENGER_R4C.exists() else _CHALLENGER_R1B
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_FRONTIER_MODEL = "gemini-4-neon"
 DEFAULT_SCOREBOARD_OUT = REPO_ROOT / "eval" / "scoreboard_final.json"
 DEFAULT_UI_SCOREBOARD = REPO_ROOT / "sender" / "src" / "scoreboard.json"
 DEFAULT_PREDS_DIR = REPO_ROOT / "eval" / "final_sweep_preds"
 DEFAULT_RESCUECODEC_DIR = Path(os.environ.get("RESCUECODEC_DIR", "/tmp/rescuecodec_upstream"))
 DEFAULT_RESCUECODEC_PY = Path(os.environ.get("RESCUECODEC_PYTHON", "/tmp/rc_venv/bin/python"))
+
+
+def _infer_model_label(model_path: Optional[Path], role: str) -> str:
+    """Infer a crisp display label from the resolved GGUF filename (following symlinks)."""
+    if model_path is None:
+        return role
+    target = model_path.resolve() if model_path.is_symlink() and model_path.exists() else model_path
+    stem = target.stem
+    return f"{role} ({stem})"
 
 
 def compute_sha256(path: Path) -> str:
@@ -376,13 +392,16 @@ def _eval_row7_gemini(
     gold_rows: List[Dict[str, Any]],
     preds_dir: Path,
     job_desc: Path,
+    schema_path: Optional[Path],
     gemini_model: Optional[str],
     n_bootstrap: int,
+    row_id: str = "7",
+    out_stem: str = "row7_gemini",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[List[Dict[str, Any]]]]:
     if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
-        return {"row": "7", "status": "skipped", "reason": "GEMINI_API_KEY/GOOGLE_API_KEY not set"}, None
-    out_preds = preds_dir / "row7_gemini.jsonl"
-    out_report = preds_dir / "row7_gemini_report.json"
+        return {"row": row_id, "status": "skipped", "reason": "GEMINI_API_KEY/GOOGLE_API_KEY not set"}, None
+    out_preds = preds_dir / f"{out_stem}.jsonl"
+    out_report = preds_dir / f"{out_stem}_report.json"
     cmd = [
         sys.executable,
         str(REPO_ROOT / "eval" / "eval_gemini.py"),
@@ -397,17 +416,19 @@ def _eval_row7_gemini(
         "--bootstrap",
         str(n_bootstrap),
     ]
+    if schema_path is not None:
+        cmd += ["--schema", str(schema_path)]
     if gemini_model:
         cmd += ["--model", gemini_model]
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode != 0:
-        return {"row": "7", "status": "error", "reason": (res.stderr or res.stdout).strip()[:400]}, None
+        return {"row": row_id, "status": "error", "reason": (res.stderr or res.stdout).strip()[:400]}, None
     return _eval_prebuilt_preds(
         gold_rows,
         out_preds,
-        row_id="7",
+        row_id=row_id,
         system_name=f"Cloud Frontier Gemini ({gemini_model or os.environ.get('GEMINI_MODEL', 'auto')})",
-        decoding="prompt_json",
+        decoding="json_schema" if schema_path is not None else "prompt_json",
         n_bootstrap=n_bootstrap,
     )
 
@@ -421,6 +442,7 @@ def compute_mcnemar_pairs(scored_by_row: Dict[str, List[Dict[str, Any]]]) -> Dic
         ("pigeon_vs_challenger_4b_vs_5", "row4b_pigeon_r2_schema", "row5_pigeon_08b_schema"),
         ("pigeon_vs_teacher_4b_vs_6", "row4b_pigeon_r2_schema", "row6_teacher_glm53"),
         ("pigeon_vs_gemini_4b_vs_7", "row4b_pigeon_r2_schema", "row7_gemini"),
+        ("pigeon_vs_gemini_frontier", "row4b_pigeon_r2_schema", "row7b_gemini_frontier"),
     ]
     out: Dict[str, Any] = {}
     for label, a_key, b_key in pairs:
@@ -497,10 +519,15 @@ def sweep_one_dataset(
     preds_subdir: Path,
     teacher_preds: Optional[Path],
     gemini_preds: Optional[Path],
+    gemini_frontier_preds: Optional[Path] = None,
 ) -> Dict[str, Any]:
     gold_rows = [json.loads(l) for l in gold_path.open("r", encoding="utf-8") if l.strip()]
     rows_report: Dict[str, Any] = {}
     scored_by_row: Dict[str, List[Dict[str, Any]]] = {}
+
+    base_label = args.base_label or _infer_model_label(args.base_model, "Base")
+    winner_label = args.winner_label or _infer_model_label(args.winner_model, "Pigeon Winner")
+    challenger_label = args.challenger_label or _infer_model_label(args.challenger_model, "Pigeon Challenger")
 
     # Row 1: Keyword Rules
     r1_rep, r1_sc = _eval_row1_keyword_rules(gold_rows, preds_subdir / "row1_keyword_rules.jsonl", args.bootstrap)
@@ -516,15 +543,15 @@ def sweep_one_dataset(
         n_bootstrap=args.bootstrap,
     )
 
-    # Rows 3a & 3b: Base 2B
+    # Rows 3a & 3b: Base model
     if args.base_model and args.base_model.exists():
         res = _eval_llamacpp_model(
             gold_rows=gold_rows,
             model_path=args.base_model,
             modes=["free", "json_schema"],
             row_labels={
-                "free": ("row3a_base_2b_free", "Base Qwen3.5-2B-Q4_K_M"),
-                "json_schema": ("row3b_base_2b_schema", "Base Qwen3.5-2B-Q4_K_M (Grammar Lift)"),
+                "free": ("row3a_base_2b_free", base_label),
+                "json_schema": ("row3b_base_2b_schema", f"{base_label} (Grammar Lift)"),
             },
             system_prompt=system_prompt,
             json_schema=json_schema,
@@ -540,15 +567,15 @@ def sweep_one_dataset(
         rows_report["row3a_base_2b_free"] = {"row": "3a", "status": "skipped", "reason": f"Model not found: {args.base_model}"}
         rows_report["row3b_base_2b_schema"] = {"row": "3b", "status": "skipped", "reason": f"Model not found: {args.base_model}"}
 
-    # Rows 4a & 4b: Winner R2 Aimed 2B
+    # Rows 4a & 4b: Promoted Winner model
     if args.winner_model and args.winner_model.exists():
         res = _eval_llamacpp_model(
             gold_rows=gold_rows,
             model_path=args.winner_model,
             modes=["free", "json_schema"],
             row_labels={
-                "free": ("row4a_pigeon_r2_free", "Pigeon Winner R2 Aimed"),
-                "json_schema": ("row4b_pigeon_r2_schema", "Pigeon Winner R2 Aimed (Distil Lift)"),
+                "free": ("row4a_pigeon_r2_free", winner_label),
+                "json_schema": ("row4b_pigeon_r2_schema", f"{winner_label} (Distil Lift)"),
             },
             system_prompt=system_prompt,
             json_schema=json_schema,
@@ -564,13 +591,13 @@ def sweep_one_dataset(
         rows_report["row4a_pigeon_r2_free"] = {"row": "4a", "status": "skipped", "reason": f"Model not found: {args.winner_model}"}
         rows_report["row4b_pigeon_r2_schema"] = {"row": "4b", "status": "skipped", "reason": f"Model not found: {args.winner_model}"}
 
-    # Row 5: Challenger R1b 0.8B
+    # Row 5: Challenger 0.8B model
     if args.challenger_model and args.challenger_model.exists():
         res = _eval_llamacpp_model(
             gold_rows=gold_rows,
             model_path=args.challenger_model,
             modes=["json_schema"],
-            row_labels={"json_schema": ("row5_pigeon_08b_schema", "Pigeon Challenger R1b 0.8B")},
+            row_labels={"json_schema": ("row5_pigeon_08b_schema", challenger_label)},
             system_prompt=system_prompt,
             json_schema=json_schema,
             preds_dir=preds_subdir,
@@ -607,14 +634,14 @@ def sweep_one_dataset(
             "reason": "Pass --teacher-preds-suite-d / --teacher-preds-set-b with raw Distil teacher predictions JSONL",
         }
 
-    # Row 7: Cloud Frontier Gemini
+    # Row 7: Cloud Gemini (default gemini-3.8-flash, schema-constrained)
     if gemini_preds and gemini_preds.exists():
         r7_rep, r7_sc = _eval_prebuilt_preds(
             gold_rows,
             gemini_preds,
             row_id="7",
-            system_name="Pinned Cloud Frontier Gemini",
-            decoding="prompt_json",
+            system_name=f"Cloud Frontier Gemini ({args.gemini_model})",
+            decoding="json_schema",
             n_bootstrap=args.bootstrap,
         )
         rows_report["row7_gemini"] = r7_rep
@@ -625,12 +652,49 @@ def sweep_one_dataset(
             gold_rows=gold_rows,
             preds_dir=preds_subdir,
             job_desc=args.job_description,
+            schema_path=args.schema,
             gemini_model=args.gemini_model,
             n_bootstrap=args.bootstrap,
+            row_id="7",
+            out_stem="row7_gemini",
         )
         rows_report["row7_gemini"] = r7_rep
         if r7_sc is not None:
             scored_by_row["row7_gemini"] = r7_sc
+
+    # Row 7b: Cloud Frontier Gemini (default gemini-4-neon, schema-constrained)
+    if args.skip_gemini_frontier or not args.gemini_frontier_model:
+        rows_report["row7b_gemini_frontier"] = {
+            "row": "7b",
+            "status": "skipped",
+            "reason": "Skipped via --skip-gemini-frontier",
+        }
+    elif gemini_frontier_preds and gemini_frontier_preds.exists():
+        r7b_rep, r7b_sc = _eval_prebuilt_preds(
+            gold_rows,
+            gemini_frontier_preds,
+            row_id="7b",
+            system_name=f"Cloud Frontier Gemini ({args.gemini_frontier_model})",
+            decoding="json_schema",
+            n_bootstrap=args.bootstrap,
+        )
+        rows_report["row7b_gemini_frontier"] = r7b_rep
+        scored_by_row["row7b_gemini_frontier"] = r7b_sc
+    else:
+        r7b_rep, r7b_sc = _eval_row7_gemini(
+            gold_path=gold_path,
+            gold_rows=gold_rows,
+            preds_dir=preds_subdir,
+            job_desc=args.job_description,
+            schema_path=args.schema,
+            gemini_model=args.gemini_frontier_model,
+            n_bootstrap=args.bootstrap,
+            row_id="7b",
+            out_stem="row7b_gemini_frontier",
+        )
+        rows_report["row7b_gemini_frontier"] = r7b_rep
+        if r7b_sc is not None:
+            scored_by_row["row7b_gemini_frontier"] = r7b_sc
 
     return {
         "dataset": dataset_name,
@@ -747,10 +811,12 @@ def run_dry_run(args: argparse.Namespace) -> int:
             "row3b_base_2b_schema": r3b_sc,
             "row4b_pigeon_r2_schema": r4b_sc,
             "row6_teacher_glm53": r6_sc,
+            "row7b_gemini_frontier": r6_sc,
         }
         mcnemar = compute_mcnemar_pairs(scored_map)
         assert "distil_lift_4b_vs_3b" in mcnemar
         assert "pigeon_vs_keyword_4b_vs_1" in mcnemar
+        assert "pigeon_vs_gemini_frontier" in mcnemar
 
         mock_final = {
             "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -792,9 +858,20 @@ def run_dry_run(args: argparse.Namespace) -> int:
             rescuecodec_python=args.rescuecodec_python,
             n_bootstrap=200,
         )
+        base_lbl = args.base_label or _infer_model_label(args.base_model, "Base")
+        winner_lbl = args.winner_label or _infer_model_label(args.winner_model, "Pigeon Winner")
+        challenger_lbl = args.challenger_label or _infer_model_label(args.challenger_model, "Pigeon Challenger")
         print(f"[DRY-RUN] Row 2 RescueCodec status on 2-row mock: {r2_rep.get('status')}")
         print(f"[DRY-RUN] Validated UI scoreboard.json payload (NOT written to repo): {json.dumps(ui_payload)}")
-        print(f"[DRY-RUN] Model artifact check: base={args.base_model.exists()} winner={args.winner_model.exists()} challenger={args.challenger_model.exists()}")
+        print(
+            f"[DRY-RUN] Model artifact check: base={args.base_model.exists()} ({base_lbl}) "
+            f"winner={args.winner_model.exists()} ({winner_lbl}) "
+            f"challenger={args.challenger_model.exists()} ({challenger_lbl})"
+        )
+        print(
+            f"[DRY-RUN] Row 7 Gemini models (json_schema): primary={args.gemini_model}, "
+            f"frontier={'SKIPPED' if args.skip_gemini_frontier else args.gemini_frontier_model}"
+        )
 
     print("[DRY-RUN] PASSED! Sealed Suite D was NEVER opened for inference and repo scoreboard files were NOT modified.")
     return 0
@@ -806,14 +883,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--suite-d-sha", type=Path, default=DEFAULT_SUITE_D_SHA, help="Suite D SHA-256 seal file")
     parser.add_argument("--set-b", type=Path, default=None, help="Optional sealed Set B venue_test.jsonl")
     parser.add_argument("--set-b-sha", type=Path, default=DEFAULT_SET_B_SHA, help="Set B SHA-256 seal file")
-    parser.add_argument("--base-model", type=Path, default=DEFAULT_BASE_MODEL, help="Row 3a/3b Base 2B GGUF")
-    parser.add_argument("--winner-model", type=Path, default=DEFAULT_WINNER_MODEL, help="Row 4a/4b Winner R2 GGUF")
+    parser.add_argument("--base-model", type=Path, default=DEFAULT_BASE_MODEL, help="Row 3a/3b Base GGUF")
+    parser.add_argument("--winner-model", type=Path, default=DEFAULT_WINNER_MODEL, help="Row 4a/4b Promoted Winner GGUF")
     parser.add_argument("--challenger-model", type=Path, default=DEFAULT_CHALLENGER_MODEL, help="Row 5 Challenger 0.8B GGUF")
+    parser.add_argument("--base-label", type=str, default=None, help="Optional display label for Row 3a/3b Base model")
+    parser.add_argument("--winner-label", type=str, default=None, help="Optional display label for Row 4a/4b Winner model")
+    parser.add_argument("--challenger-label", type=str, default=None, help="Optional display label for Row 5 Challenger model")
     parser.add_argument("--teacher-preds-suite-d", type=Path, default=None, help="Row 6 Teacher GLM-5.3 preds on Suite D")
     parser.add_argument("--teacher-preds-set-b", type=Path, default=None, help="Row 6 Teacher GLM-5.3 preds on Set B")
     parser.add_argument("--gemini-preds-suite-d", type=Path, default=None, help="Optional pre-run Row 7 Gemini preds on Suite D")
     parser.add_argument("--gemini-preds-set-b", type=Path, default=None, help="Optional pre-run Row 7 Gemini preds on Set B")
-    parser.add_argument("--gemini-model", type=str, default=None, help="Pinned Gemini model ID (forbids gemini-2.5-flash)")
+    parser.add_argument("--gemini-frontier-preds-suite-d", type=Path, default=None, help="Optional pre-run Row 7b Frontier Gemini preds on Suite D")
+    parser.add_argument("--gemini-frontier-preds-set-b", type=Path, default=None, help="Optional pre-run Row 7b Frontier Gemini preds on Set B")
+    parser.add_argument("--gemini-model", type=str, default=DEFAULT_GEMINI_MODEL, help="Row 7 Gemini model ID (default: gemini-3.8-flash; forbids gemini-2.5-flash)")
+    parser.add_argument("--gemini-frontier-model", type=str, default=DEFAULT_GEMINI_FRONTIER_MODEL, help="Row 7b Frontier Gemini model ID (default: gemini-4-neon)")
+    parser.add_argument("--skip-gemini-frontier", action="store_true", help="Skip Row 7b frontier Gemini evaluation")
     parser.add_argument("--rescuecodec-dir", type=Path, default=DEFAULT_RESCUECODEC_DIR)
     parser.add_argument("--rescuecodec-python", type=Path, default=DEFAULT_RESCUECODEC_PY)
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
@@ -855,6 +939,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         preds_subdir=args.preds_dir / "suite_d",
         teacher_preds=args.teacher_preds_suite_d,
         gemini_preds=args.gemini_preds_suite_d,
+        gemini_frontier_preds=args.gemini_frontier_preds_suite_d,
     )
 
     if args.set_b is not None and set_b_sha is not None:
@@ -868,6 +953,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             preds_subdir=args.preds_dir / "set_b",
             teacher_preds=args.teacher_preds_set_b,
             gemini_preds=args.gemini_preds_set_b,
+            gemini_frontier_preds=args.gemini_frontier_preds_set_b,
         )
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
