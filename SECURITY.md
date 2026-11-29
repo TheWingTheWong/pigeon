@@ -7,8 +7,8 @@ PIGEON is designed around **offline-first safety, strict zero-PII boundaries, cr
 ## 1. Security Boundaries
 
 ### 1.1 Zero-AI Offline Receiver & Fragment-Only URL Privacy
-- **Zero AI on the Receiver:** The rescuer PWA (`receiver/`) contains **zero LLM code and zero network API calls**. Every rendered sentence is looked up deterministically from human-authored templates compiled before the blackout, eliminating receiver-side hallucination or medical-instruction drift.
-- **URL Fragment Privacy (`/r#PGN1:...`):** When sharing a packet via the auditorium QR (`https://<host>/r#PGN1:<37-char-Base32>`), the 23-byte payload sits exclusively inside the URL `#fragment`. Per RFC 3986, browsers **never transmit URL fragments in HTTP requests**, server logs, or `Referer` headers.
+- **Zero AI on the Receiver:** The rescuer PWA (`receiver/`, deployed live at [`https://pigeon-receiver.vercel.app`](https://pigeon-receiver.vercel.app), `193.80 KB` gzipped) contains **zero LLM code and zero network API calls**. Every rendered sentence is looked up deterministically from human-authored templates compiled before the blackout, eliminating receiver-side hallucination or medical-instruction drift.
+- **URL Fragment Privacy (`/r#PGN1:...`):** When sharing a packet via the auditorium QR (`https://pigeon-receiver.vercel.app/r#PGN1:<37-char-Base32>`), the 23-byte payload sits exclusively inside the URL `#fragment`. Per RFC 3986, browsers **never transmit URL fragments in HTTP requests**, server logs, or `Referer` headers.
 - **Strict Static Security Headers (`deploy/vercel.json`):**
   - `Referrer-Policy: no-referrer`
   - `X-Content-Type-Options: nosniff`
