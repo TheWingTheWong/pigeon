@@ -33,18 +33,47 @@ export async function startAcousticListener(
   onPacketText: (text: string) => void,
   onError: (message: string) => void
 ): Promise<AcousticListenerHandle> {
-  const ggwave = await getGgwave();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("Microphone is unavailable in this browser. Open via HTTPS or use Scan QR.");
+  }
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: false,
-      noiseSuppression: false,
-      autoGainControl: false,
-    },
-    video: false,
-  });
+  // Create AudioContext synchronously during the tap gesture (required by iOS Safari & Chrome)
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const audioCtx = new AudioCtx({ sampleRate: 48000 });
 
-  const audioCtx = new AudioContext({ sampleRate: 48000 });
+  let stream: MediaStream;
+  let ggwave: GgwaveInstance;
+  try {
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+    [ggwave, stream] = await Promise.all([
+      getGgwave(),
+      navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+        video: false,
+      }),
+    ]);
+  } catch (err) {
+    void audioCtx.close();
+    const name = err instanceof Error ? err.name : "";
+    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      throw new Error("Microphone permission was denied. Allow mic access in browser settings and tap Listen (Mic) again.");
+    }
+    if (name === "NotFoundError") {
+      throw new Error("No microphone found on this device. Use Scan QR or Paste Code instead.");
+    }
+    throw new Error(err instanceof Error ? err.message : "Could not start microphone listener.");
+  }
+
+  if (audioCtx.state === "suspended") {
+    await audioCtx.resume();
+  }
+
   const params = ggwave.getDefaultParameters();
   params.sampleRateInp = audioCtx.sampleRate;
   params.sampleRateOut = audioCtx.sampleRate;

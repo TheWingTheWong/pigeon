@@ -127,6 +127,10 @@ export function TransmitPanel({
               </div>
             )}
 
+            <div style={{ fontSize: 12, color: "#9aa4b2", lineHeight: 1.4 }}>
+              On phone: open receiver, tap Listen (Mic), then click Play 2s Audio Chirp here — or scan either QR code.
+            </div>
+
             <label className="settings-bar">
               <span>Room QR Host:</span>
               <input

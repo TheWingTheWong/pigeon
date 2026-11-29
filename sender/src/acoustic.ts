@@ -14,8 +14,14 @@ async function getGgwave(): Promise<GgwaveModule> {
  * 42-char PGN1:... packet text (GGWAVE_PROTOCOL_AUDIBLE_FASTEST).
  */
 export async function playPacketChirp(packetText: string): Promise<number> {
+  // Create AudioContext synchronously during user gesture so Safari/Chrome allow playback
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const audioCtx = new AudioCtx({ sampleRate: 48000 });
+  if (audioCtx.state === "suspended") {
+    await audioCtx.resume();
+  }
+
   const gg = await getGgwave();
-  const audioCtx = new AudioContext({ sampleRate: 48000 });
   const params = gg.getDefaultParameters();
   params.sampleRateInp = audioCtx.sampleRate;
   params.sampleRateOut = audioCtx.sampleRate;
@@ -26,7 +32,7 @@ export async function playPacketChirp(packetText: string): Promise<number> {
       instance,
       packetText,
       gg.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FASTEST,
-      15
+      45
     );
     const floats = new Float32Array(
       waveform.buffer,
@@ -36,6 +42,10 @@ export async function playPacketChirp(packetText: string): Promise<number> {
 
     const buffer = audioCtx.createBuffer(1, floats.length, audioCtx.sampleRate);
     buffer.getChannelData(0).set(floats);
+
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
 
     const source = audioCtx.createBufferSource();
     source.buffer = buffer;
@@ -50,6 +60,9 @@ export async function playPacketChirp(packetText: string): Promise<number> {
       };
     });
     return durationMs;
+  } catch (err) {
+    void audioCtx.close();
+    throw err;
   } finally {
     gg.free(instance);
   }

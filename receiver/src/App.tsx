@@ -172,7 +172,7 @@ export function App() {
           className={`action-btn${listening ? " listening" : ""}`}
           onClick={() => void toggleAudioListen()}
         >
-          {listening ? "Listening..." : "Audio Chirp"}
+          {listening ? "Stop Listening" : "Listen (Mic)"}
         </button>
         <button
           type="button"
@@ -182,6 +182,12 @@ export function App() {
           Paste Code
         </button>
       </div>
+
+      {listening && (
+        <div className="alert-strip" style={{ borderColor: "#2e8b57", color: "#d7f5e5", background: "#10281c" }}>
+          Microphone active. Hold near sender speaker and press Play 2s Audio Chirp on sender.
+        </div>
+      )}
 
       {audioError && <div className="alert-strip">{audioError}</div>}
 
@@ -207,17 +213,19 @@ export function App() {
         </>
       ) : (
         <section className="empty-state">
-          <strong style={{ fontSize: 18 }}>Ready for 23-byte packet</strong>
-          <span style={{ color: "#9aa4b2", fontSize: 14, maxWidth: 420 }}>
-            Scan a Pigeon QR code, listen for a 2-second chirp, or open a link with
-            #PGN1:... in the fragment. Zero bytes are ever sent to any server.
+          <strong style={{ fontSize: 18 }}>Offline Emergency Receiver</strong>
+          <span style={{ color: "#9aa4b2", fontSize: 14, maxWidth: 440, lineHeight: 1.5 }}>
+            Receive a 23-byte emergency packet with zero internet and zero AI: tap{" "}
+            <strong style={{ color: "#eef2f6" }}>Scan QR</strong>, tap{" "}
+            <strong style={{ color: "#eef2f6" }}>Listen (Mic)</strong> while the sender plays the 2-second chirp, or tap{" "}
+            <strong style={{ color: "#eef2f6" }}>Paste Code</strong>.
           </span>
           <button
             type="button"
-            className="action-btn"
+            className="action-btn primary"
             onClick={() => loadPacketText(OLENA_GOLDEN_TEXT)}
           >
-            Load Verified Golden Vector
+            Load Sample Emergency Packet
           </button>
         </section>
       )}
