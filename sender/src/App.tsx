@@ -367,6 +367,8 @@ export function App() {
           gold={scenario.gold}
           tunedUrl={tunedUrl}
           baseUrl={baseUrl}
+          stageCard={mode === "stage" ? card : undefined}
+          stageFloor={mode === "stage" ? floor : undefined}
           initialPigeonExtraction={hasExtracted ? extraction : null}
           onClose={() => setView("stage")}
         />
