@@ -56,7 +56,9 @@ def _load_json(path: Path) -> Dict[str, Any]:
 
 
 def _unwrap_report(data: Dict[str, Any]) -> Dict[str, Any]:
-    """Normalize both flat report JSONs and `eval_llamacpp.py` nested `results.json_schema` JSONs."""
+    """Normalize flat report JSONs, `eval_llamacpp.py` nested JSONs, and `row3d_base_4b_report.json`."""
+    if "row3d_base_4b_schema" in data and isinstance(data["row3d_base_4b_schema"], dict):
+        return data["row3d_base_4b_schema"]
     if "results" in data and isinstance(data["results"], dict):
         if "json_schema" in data["results"]:
             return data["results"]["json_schema"]
@@ -68,6 +70,42 @@ def _unwrap_report(data: Dict[str, Any]) -> Dict[str, Any]:
             merged["latency_ms"] = data["latency_ms"]
         return merged
     return data
+
+
+def _flip_mcnemar_vs_compare(mc: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Flip `mcnemar_vs_compare` (other=a vs hero=b) into Hero-first (`a_only`=Hero wins, `b_only`=Other wins)."""
+    if not isinstance(mc, dict):
+        return None
+    out: Dict[str, Any] = {}
+    for key in ("complete_reports", "strict_safety"):
+        sub = mc.get(key)
+        if isinstance(sub, dict) and "a_only" in sub and "b_only" in sub:
+            out[key] = {
+                "a_only": sub["b_only"],
+                "b_only": sub["a_only"],
+                "discordant": sub.get("discordant", sub["a_only"] + sub["b_only"]),
+                "p_value": sub["p_value"],
+            }
+    return out if len(out) == 2 else None
+
+
+def _latency_from_jsonl(path: Path) -> Optional[Dict[str, float]]:
+    if not path.exists():
+        return None
+    lats: List[float] = []
+    for line in path.open("r", encoding="utf-8"):
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if isinstance(row, dict) and isinstance(row.get("latency_ms"), (int, float)):
+            lats.append(float(row["latency_ms"]))
+    if not lats:
+        return None
+    return {
+        "p50": _percentile(lats, 50),
+        "p95": _percentile(lats, 95),
+        "mean": round(sum(lats) / len(lats), 1),
+    }
 
 
 def _rel_link(path: Path, out_dir: Path, tracked_links: List[Path]) -> str:
@@ -287,12 +325,18 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
         bold=True,
     )
 
-    # 2. Optional Base 4B (auto-included as soon as row3d_base_4b_report.json lands)
+    # 2. Same-size Untuned Base 4B (auto-included from row3d_base_4b_report.json)
     base_4b_report = sd_dir / "row3d_base_4b_report.json"
     if base_4b_report.exists():
-        b4_data = _load_json(base_4b_report)
-        b4_mc = _compute_mcnemar_from_jsonl(hero_sd_jsonl, sd_dir / "row3d_base_4b_schema.jsonl")
-        _add_sd_row("Untuned Base Qwen3.5-4B (`json_schema`)", "Offline", b4_data, b4_mc, base_4b_report)
+        b4_data = dict(_unwrap_report(_load_json(base_4b_report)))
+        if "latency_ms" not in b4_data:
+            b4_lat = _latency_from_jsonl(sd_dir / "row3d_base_4b_schema.jsonl")
+            if b4_lat:
+                b4_data["latency_ms"] = b4_lat
+        b4_mc = _flip_mcnemar_vs_compare(b4_data.get("mcnemar_vs_compare")) or _compute_mcnemar_from_jsonl(
+            hero_sd_jsonl, sd_dir / "row3d_base_4b_schema.jsonl"
+        )
+        _add_sd_row("Untuned Base Qwen3.5-4B Q4_K_M (`json_schema`)", "Offline (GX10)", b4_data, b4_mc, base_4b_report)
 
     # 3. Untuned Base 2B (`json_schema`)
     _add_sd_row(
@@ -322,11 +366,13 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
         rc_sd_report if rc_sd_report.exists() else sb_path,
     )
 
-    # 6. Teacher GLM-5.3 (optional bonus file or scoreboard_final.json once populated)
+    # 6. Teacher GLM-5.3 (from row6_teacher_glm53_report.json or scoreboard_final.json)
     teacher_sd_report = sd_dir / "row6_teacher_glm53_report.json"
     if teacher_sd_report.exists():
-        t_data = _load_json(teacher_sd_report)
-        t_mc = _compute_mcnemar_from_jsonl(hero_sd_jsonl, sd_dir / "row6_teacher_glm53.jsonl")
+        t_data = dict(_unwrap_report(_load_json(teacher_sd_report)))
+        t_mc = _flip_mcnemar_vs_compare(t_data.get("mcnemar_vs_compare")) or _compute_mcnemar_from_jsonl(
+            hero_sd_jsonl, sd_dir / "row6_teacher_glm53.jsonl"
+        )
         _add_sd_row("Teacher `zai.glm-5.3-low-thinking`", "Cloud API", t_data, t_mc, teacher_sd_report)
     elif sd_rows.get("row6_teacher_glm53", {}).get("n"):
         _add_sd_row(
@@ -362,10 +408,12 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
 
     lines.append("")
     lines.append(
-        "> *Suite D Headline:* Offline 2.55 GiB `PIGEON R5b` achieves **`38/40 (95.0%)` strict safety** and "
-        "**`20/20 (100.0%)` critical recall (`0` critical FPs)** on sealed clinical traps — beating Untuned Base 2B "
-        "`32–0` on complete (`p = 4.66e-10`) and `30–0` on safety (`p = 1.86e-9`), beating Keyword Rules (`p = 0.0001` / `0.0313`), "
-        "and matching/exceeding `gemini-4-neon` (`37/40 = 92.5%` safety) completely offline."
+        "> *Suite D Headline:* **Same-Size `4B Base → R5b 4B` 73× Distil Lift:** offline 2.55 GiB `PIGEON R5b` cuts "
+        "boxes she must fix from **`20.075 → 0.275` (`73×`)**, raising strict safety from `0/40 (0.0%) → 38/40 (95.0%)` "
+        "(McNemar **`38–0`, `p = 7.28e-12`**) and complete reports from `0/40 → 32/40 (80.0%)` (**`32–0`, `p = 4.66e-10`**) "
+        "with **`20/20 (100.0%)` critical recall (`0` critical FPs)**. It also **beats its own Cloud Teacher `GLM-5.3`** "
+        "(`0.275` vs `0.650` boxes, **`8–1` complete `p = 0.0391`**, **`5–0` safety `p = 0.0625`**), beats Keyword Rules "
+        "(`p = 0.0001` / `0.0312`), and exceeds `gemini-4-neon` (`37/40 = 92.5%` safety) completely offline."
     )
     lines.append("")
     lines.append("---")
@@ -379,6 +427,7 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
     sm_models = sm["models"]
     sm_mc_q4 = sm["mcnemar"]["R5b_4B_Q4_K_M"]
 
+    base4b_path = REPO_ROOT / "distil" / "set_a_baselines" / "base_4b" / "report.json"
     base2b_path = REPO_ROOT / "distil" / "set_a_baselines" / "base_2b" / "report.json"
     base08b_path = REPO_ROOT / "distil" / "set_a_baselines" / "base_0.8b" / "report.json"
     kw_path = REPO_ROOT / "distil" / "set_a_baselines" / "keyword_rules_report.json"
@@ -424,6 +473,8 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
     _add_set_a_row("Cloud `gemini-4-argon`", "Cloud API", sm_models["gemini-4-argon"], sm_mc_q4.get("gemini-4-argon"), REPO_ROOT / "eval/frontier_set_a/gemini_4_argon_score.json")
     _add_set_a_row("Keyword Rules (5 langs)", "Offline CPU", _load_json(kw_path), None, kw_path)
     _add_set_a_row("RescueCodec Upstream (DE/EN, `n=87`)", "Offline CPU", _load_json(rc_a_path), None, rc_a_path)
+    if base4b_path.exists():
+        _add_set_a_row("Untuned Base Qwen3.5-4B (`json_schema`)", "Offline (GX10)", _load_json(base4b_path), None, base4b_path)
     _add_set_a_row("Untuned Base Qwen3.5-2B (`json_schema`)", "Offline (GX10)", _load_json(base2b_path), None, base2b_path)
     _add_set_a_row("Untuned Base Qwen3.5-0.8B (`json_schema`)", "Offline (GX10)", _load_json(base08b_path), None, base08b_path)
 
@@ -620,6 +671,24 @@ def build_tables(out_path: Path) -> Tuple[str, List[Path]]:
     return "\n".join(lines) + "\n", tracked_links
 
 
+def _sync_readme(readme_path: Path, generated_md: str) -> bool:
+    """If README contains <!-- BEGIN:GENERATED_TABLES --> / <!-- END:GENERATED_TABLES --> markers, inject updated tables."""
+    begin_marker = "<!-- BEGIN:GENERATED_TABLES -->"
+    end_marker = "<!-- END:GENERATED_TABLES -->"
+    if not readme_path.exists():
+        return False
+    text = readme_path.read_text(encoding="utf-8")
+    if begin_marker not in text or end_marker not in text:
+        return False
+    pre, rest = text.split(begin_marker, 1)
+    _, post = rest.split(end_marker, 1)
+    # Adjust relative links from eval/ -> repo root when embedding into README.md
+    root_md = generated_md.replace("](../", "](").replace("](scoreboard_final.json)", "](eval/scoreboard_final.json)").replace("](final_sweep_preds/", "](eval/final_sweep_preds/").replace("](frontier_set_a/", "](eval/frontier_set_a/")
+    updated = f"{pre}{begin_marker}\n{root_md.strip()}\n{end_marker}{post}"
+    readme_path.write_text(updated, encoding="utf-8")
+    return True
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Regenerate verified PIGEON evaluation tables from committed artifacts.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output markdown path (default: eval/GENERATED_TABLES.md)")
@@ -628,12 +697,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="Verify every linked result file exists on disk AND verify eval/SUITE_D.sha256 + stage/stage_space_results.sha256 seals.",
     )
+    parser.add_argument(
+        "--sync-readme",
+        action="store_true",
+        help="Inject generated tables between <!-- BEGIN:GENERATED_TABLES --> and <!-- END:GENERATED_TABLES --> markers in README.md if present.",
+    )
     args = parser.parse_args(argv)
 
     markdown, tracked_links = build_tables(args.out)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(markdown, encoding="utf-8")
     print(f"Wrote {args.out} ({len(markdown.splitlines())} lines, {len(set(tracked_links))} unique linked artifacts)")
+
+    if args.sync_readme:
+        if _sync_readme(REPO_ROOT / "README.md", markdown):
+            print("[SYNC] Updated README.md between BEGIN/END:GENERATED_TABLES markers.")
+        else:
+            print("[SYNC] No BEGIN/END:GENERATED_TABLES markers found in README.md (left untouched).")
 
     if args.check:
         errors: List[str] = []
