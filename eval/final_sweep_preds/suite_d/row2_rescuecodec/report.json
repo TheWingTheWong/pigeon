@@ -1,0 +1,94 @@
+{
+  "system": "RescueCodec Upstream (v2 SAR rule extractor)",
+  "scoreboard_row": "Row 2",
+  "upstream": {
+    "repo": "https://github.com/denishotii/RescueCodec",
+    "commit": "a3a7f4655f6c64426b80ae7f37bc2ca1ded4dd2e",
+    "license": "Apache-2.0",
+    "spec_version": "2.3.0",
+    "extractor": "rescuecodec.engine.extract (spec/vocab/sar.yaml, unmodified)"
+  },
+  "gold": "/Users/ansorjonjuraev/pigeon/eval/suite_d_sealed.jsonl",
+  "total_gold_rows": 40,
+  "gold_lang_distribution": {
+    "ar": 8,
+    "de": 8,
+    "en": 8,
+    "tr": 8,
+    "uk": 8
+  },
+  "evaluated_langs": [
+    "de",
+    "en"
+  ],
+  "evaluated_n": 16,
+  "rescuecodec_coverage": {
+    "structured_count": 6,
+    "unsupported_text_fallback_count": 10,
+    "structured_by_type": {
+      "found": 1,
+      "request": 5
+    },
+    "unsupported_by_reason": {
+      "missing_field": 2,
+      "no_supported_type": 8
+    }
+  },
+  "latency_ms": {
+    "p50": 8.21,
+    "p95": 9.167,
+    "mean": 10.17,
+    "max": 46.22
+  },
+  "metrics": {
+    "n": 16,
+    "valid_json": "16/16",
+    "valid_json_pct": 100.0,
+    "boxes_she_must_fix": 5.312,
+    "fixes_needed_ci95": [
+      4.5,
+      6.125
+    ],
+    "empty_form_decisions": 5.438,
+    "complete_reports": "0/16",
+    "complete_reports_pct": 0.0,
+    "complete_reports_ci95_pct": [
+      0.0,
+      0.0
+    ],
+    "strict_safety": "6/16",
+    "strict_safety_pct": 37.5,
+    "strict_safety_ci95_pct": [
+      12.5,
+      62.5
+    ],
+    "invented_facts_total": 11,
+    "invented_facts_per_msg": 0.688,
+    "invented_facts_not_said_rate_pct": 2.048,
+    "downgraded_criticals_total": 7,
+    "critical_need_recall": "0/7",
+    "critical_need_recall_pct": 0.0,
+    "critical_fp_total": 0,
+    "critical_fp_per_100": 0.0,
+    "per_language": {
+      "de": {
+        "n": 8,
+        "boxes_she_must_fix": 5.25,
+        "complete_reports": "0/8",
+        "complete_reports_pct": 0.0,
+        "strict_safety": "4/8",
+        "strict_safety_pct": 50.0,
+        "critical_need_recall": "0/2"
+      },
+      "en": {
+        "n": 8,
+        "boxes_she_must_fix": 5.375,
+        "complete_reports": "0/8",
+        "complete_reports_pct": 0.0,
+        "strict_safety": "2/8",
+        "strict_safety_pct": 25.0,
+        "critical_need_recall": "0/5"
+      }
+    }
+  }
+}
