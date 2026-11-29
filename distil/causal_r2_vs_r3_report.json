@@ -1,0 +1,116 @@
+{
+  "summary": {
+    "R1a_Q4KM": {
+      "boxes_she_must_fix": 1.83,
+      "complete_reports": "32/171",
+      "strict_safety": "108/171",
+      "strict_safety_pct": 63.16,
+      "critical_need_recall": "96/122",
+      "critical_need_recall_pct": 78.69,
+      "elderly_frail_misses": 14,
+      "mobility_misses": 92,
+      "tr": {
+        "n": 64,
+        "boxes_she_must_fix": 2.047,
+        "complete_reports": "9/64",
+        "complete_reports_pct": 14.06,
+        "strict_safety": "37/64",
+        "strict_safety_pct": 57.81,
+        "critical_need_recall": "21/30"
+      },
+      "uk": {
+        "n": 31,
+        "boxes_she_must_fix": 1.677,
+        "complete_reports": "5/31",
+        "complete_reports_pct": 16.13,
+        "strict_safety": "20/31",
+        "strict_safety_pct": 64.52,
+        "critical_need_recall": "24/26"
+      }
+    },
+    "R3_Random_Q4KM": {
+      "boxes_she_must_fix": 1.713,
+      "complete_reports": "35/171",
+      "strict_safety": "110/171",
+      "strict_safety_pct": 64.33,
+      "critical_need_recall": "100/122",
+      "critical_need_recall_pct": 81.97,
+      "elderly_frail_misses": 16,
+      "mobility_misses": 88,
+      "tr": {
+        "n": 64,
+        "boxes_she_must_fix": 1.922,
+        "complete_reports": "11/64",
+        "complete_reports_pct": 17.19,
+        "strict_safety": "42/64",
+        "strict_safety_pct": 65.62,
+        "critical_need_recall": "25/30"
+      },
+      "uk": {
+        "n": 31,
+        "boxes_she_must_fix": 1.677,
+        "complete_reports": "2/31",
+        "complete_reports_pct": 6.45,
+        "strict_safety": "20/31",
+        "strict_safety_pct": 64.52,
+        "critical_need_recall": "22/26"
+      }
+    },
+    "R2_Aimed_Q4KM": {
+      "boxes_she_must_fix": 1.766,
+      "complete_reports": "37/171",
+      "strict_safety": "111/171",
+      "strict_safety_pct": 64.91,
+      "critical_need_recall": "104/122",
+      "critical_need_recall_pct": 85.25,
+      "elderly_frail_misses": 10,
+      "mobility_misses": 92,
+      "tr": {
+        "n": 64,
+        "boxes_she_must_fix": 1.984,
+        "complete_reports": "12/64",
+        "complete_reports_pct": 18.75,
+        "strict_safety": "41/64",
+        "strict_safety_pct": 64.06,
+        "critical_need_recall": "26/30"
+      },
+      "uk": {
+        "n": 31,
+        "boxes_she_must_fix": 1.516,
+        "complete_reports": "5/31",
+        "complete_reports_pct": 16.13,
+        "strict_safety": "21/31",
+        "strict_safety_pct": 67.74,
+        "critical_need_recall": "23/26"
+      }
+    }
+  },
+  "mcnemar_r2_vs_r1a": {
+    "complete": {
+      "a_only": 6,
+      "b_only": 1,
+      "discordant": 7,
+      "p_value": 0.125
+    },
+    "strict_safety": {
+      "a_only": 10,
+      "b_only": 7,
+      "discordant": 17,
+      "p_value": 0.629058837890625
+    }
+  },
+  "mcnemar_r2_vs_r3": {
+    "complete": {
+      "a_only": 6,
+      "b_only": 4,
+      "discordant": 10,
+      "p_value": 0.75390625
+    },
+    "strict_safety": {
+      "a_only": 11,
+      "b_only": 10,
+      "discordant": 21,
+      "p_value": 1.0
+    }
+  }
+}

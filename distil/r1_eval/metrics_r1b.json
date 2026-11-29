@@ -1,4 +1,14 @@
-
 {
-  "error": "No metrics for this SLM yet: the job has not finished. Run `distil slm status e3a987c9-3c2d-4890-b89f-09529f0c6242` to check it."
+  "base_model_performance": {
+    "rouge": 0.4029472364,
+    "binary": 0,
+    "llm-as-a-judge": 0.001754386,
+    "llm-as-a-judge-reference-free": 0.0040935673
+  },
+  "tuned_model_performance": {
+    "rouge": 0.9087053377,
+    "binary": 0.1228070175,
+    "llm-as-a-judge": 0.5187134503,
+    "llm-as-a-judge-reference-free": 0.7204678363
+  }
 }

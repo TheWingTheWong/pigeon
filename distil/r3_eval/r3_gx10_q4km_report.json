@@ -1,0 +1,104 @@
+{
+  "gold": "/home/youssef/pigeon-gx10/set_a_clean.jsonl",
+  "url": "http://127.0.0.1:8092",
+  "results": {
+    "free": {
+      "n": 171,
+      "valid_json": "171/171",
+      "valid_json_pct": 100.0,
+      "boxes_she_must_fix": 1.713,
+      "fixes_needed_ci95": [
+        1.515,
+        1.924
+      ],
+      "empty_form_decisions": 8.187,
+      "complete_reports": "35/171",
+      "complete_reports_pct": 20.47,
+      "complete_reports_ci95_pct": [
+        14.62,
+        26.9
+      ],
+      "strict_safety": "110/171",
+      "strict_safety_pct": 64.33,
+      "strict_safety_ci95_pct": [
+        57.31,
+        71.35
+      ],
+      "invented_facts_total": 54,
+      "invented_facts_per_msg": 0.316,
+      "invented_facts_not_said_rate_pct": 1.025,
+      "downgraded_criticals_total": 22,
+      "critical_need_recall": "100/122",
+      "critical_need_recall_pct": 81.97,
+      "critical_fp_total": 17,
+      "critical_fp_per_100": 9.94,
+      "per_language": {
+        "unknown": {
+          "n": 171,
+          "boxes_she_must_fix": 1.713,
+          "complete_reports": "35/171",
+          "complete_reports_pct": 20.47,
+          "strict_safety": "110/171",
+          "strict_safety_pct": 64.33,
+          "critical_need_recall": "100/122"
+        }
+      },
+      "mode": "free",
+      "latency_ms": {
+        "p50": 454.9,
+        "p95": 566.2,
+        "mean": 462.2,
+        "max": 627.3
+      }
+    },
+    "json_schema": {
+      "n": 171,
+      "valid_json": "171/171",
+      "valid_json_pct": 100.0,
+      "boxes_she_must_fix": 1.713,
+      "fixes_needed_ci95": [
+        1.515,
+        1.924
+      ],
+      "empty_form_decisions": 8.187,
+      "complete_reports": "35/171",
+      "complete_reports_pct": 20.47,
+      "complete_reports_ci95_pct": [
+        14.62,
+        26.9
+      ],
+      "strict_safety": "110/171",
+      "strict_safety_pct": 64.33,
+      "strict_safety_ci95_pct": [
+        57.31,
+        71.35
+      ],
+      "invented_facts_total": 54,
+      "invented_facts_per_msg": 0.316,
+      "invented_facts_not_said_rate_pct": 1.025,
+      "downgraded_criticals_total": 22,
+      "critical_need_recall": "100/122",
+      "critical_need_recall_pct": 81.97,
+      "critical_fp_total": 17,
+      "critical_fp_per_100": 9.94,
+      "per_language": {
+        "unknown": {
+          "n": 171,
+          "boxes_she_must_fix": 1.713,
+          "complete_reports": "35/171",
+          "complete_reports_pct": 20.47,
+          "strict_safety": "110/171",
+          "strict_safety_pct": 64.33,
+          "critical_need_recall": "100/122"
+        }
+      },
+      "mode": "json_schema",
+      "latency_ms": {
+        "p50": 448.4,
+        "p95": 553.9,
+        "mean": 456.3,
+        "max": 602.0
+      }
+    }
+  }
+}
