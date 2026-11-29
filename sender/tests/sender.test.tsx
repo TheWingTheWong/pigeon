@@ -58,13 +58,13 @@ describe("Sender Stage Scenarios & Prompt Contract", () => {
 });
 
 describe("Diff Theatre M2 Air Fallback Contract (stage/stage_space_results.jsonl)", () => {
-  it("resolves all 33 combos with verified SHA-256 6211bccb and valid ExtractionV1 payloads", () => {
+  it("resolves all 33 combos with verified SHA-256 78306d4e and valid ExtractionV1 payloads", () => {
     const shaFile = readFileSync(
       resolve(__dirname, "../../stage/stage_space_results.sha256"),
       "utf8"
     ).trim();
-    expect(shaFile.startsWith("6211bccb")).toBe(true);
-    expect(STAGE_RESULTS_SHA256_SHORT).toBe("6211bccb");
+    expect(shaFile.startsWith("78306d4e")).toBe(true);
+    expect(STAGE_RESULTS_SHA256_SHORT).toBe("78306d4e");
 
     const raw = readFileSync(
       resolve(__dirname, "../../stage/stage_space_results.jsonl"),
@@ -80,7 +80,7 @@ describe("Diff Theatre M2 Air Fallback Contract (stage/stage_space_results.jsonl
       for (let floor = 2; floor <= 12; floor++) {
         const fb = getMeasuredBaseFallback(card, floor);
         expect(fb).not.toBeNull();
-        expect(fb!.sha256Short).toBe("6211bccb");
+        expect(fb!.sha256Short).toBe("78306d4e");
         expect(fb!.latencyMs).toBeGreaterThan(0);
 
         const sourceRow = rows.find((r) => r.card === card && r.floor === floor)!;

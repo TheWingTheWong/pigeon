@@ -125,8 +125,10 @@ All `11 floors (2..12) × 3 condition cards (Pen empty · Pen full · Sugar low)
 | **`Pigeon R4c 0.8B Q8_0` (`774 MiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | — | `11 / 11` safe | **`1.02 s / 1.13 s`** |
 | **`Pigeon R2 2B Q8_0` (`1.9 GiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | `2.000` | `11 / 11` safe | `1.88 s / 2.12 s` |
 | **`Pigeon R2-4B Q4_K_M` (`2.6 GiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | `1.667` | `11 / 11` safe | `2.99 s / 3.25 s` |
-| **`Pigeon R5b 4B Q4_K_M` (`2.6 GiB`)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | **`1.000`** | **`11 / 11` exact match** | `3.15 s / 3.28 s` |
-| **`Pigeon R5b 4B Q6_K`** | 8 GB M2 Air | *M2 Air Gate #2 in progress* | — | — | — | *Finalizing `LOCKED_STAGE_WINNER.gguf`* |
+| **`Pigeon R5b 4B Q4_K_M` (`2.6 GiB`, LOCKED STAGE WINNER)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | **`1.000`** | **`11 / 11` exact match** | **`3.15 s / 3.28 s`** |
+| **`Pigeon R5b 4B Q6_K` (`3.2 GiB`, Set A #1 Quant)** | 8 GB M2 Air | **`33 / 33 (100%)`** | **`0`** | `1.333` | `11 / 11` safe | `3.79 s / 4.53 s` |
+
+> **Locked Stage Winner Selection (`models/LOCKED_STAGE_WINNER.gguf -> r5b-qwen35-4b-Q4_K_M.gguf`, SHA-256 `54eacaae...`):** Both `R5b 4B Q4_K_M` and `Q6_K` passed the 8 GB M2 Air gate (`33/33` strict safety, `0` hallucinations, `p95 ≤ 5.0 s`, zero drift) and won 10/10 paired McNemar tests over all 5 live Google Gemini models. We locked `R5b 4B Q4_K_M` for live stage because it delivers `1.000` stage boxes (`11/11` exact 0-diff on *Sugar low*, capturing `infant=yes` live), `1.25 s` faster `p95` (`3.28 s`), and `+720 MiB` extra unified RAM headroom alongside Chrome + projector + Hub. `models/r5b-qwen35-4b-Q6_K.gguf` (`1.485` Set A boxes, `74.27%` safety) is also SHA-256 verified on disk for optional `--winner-model` sweeps.
 
 ---
 
