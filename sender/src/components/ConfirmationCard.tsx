@@ -32,9 +32,11 @@ export function ConfirmationCard({
         <button
           type="button"
           className={`btn ${card.confirmed ? "btn-confirm" : "btn-primary"}`}
+          aria-pressed={card.confirmed}
+          title={card.confirmed ? "Click to undo confirmation" : "Confirm 23 bytes"}
           onClick={onConfirm}
         >
-          {card.confirmed ? `${t.ui.confirmed}` : "Confirm 23 Bytes"}
+          {card.confirmed ? `${t.ui.confirmed} · Undo` : "Confirm 23 Bytes"}
         </button>
       </div>
 

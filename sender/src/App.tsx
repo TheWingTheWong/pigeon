@@ -429,7 +429,7 @@ export function App() {
               onConfirm={() => {
                 setHasExtracted(true);
                 setUrgencyVisible(true);
-                setSenderConfirmed(true);
+                setSenderConfirmed((prev) => !prev);
                 triggerPulse(["sender_confirmed", "crc16"]);
               }}
             />
