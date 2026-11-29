@@ -1,0 +1,92 @@
+{
+  "n": 40,
+  "valid_json": "40/40",
+  "valid_json_pct": 100.0,
+  "boxes_she_must_fix": 0.65,
+  "fixes_needed_ci95": [
+    0.35,
+    1.0
+  ],
+  "empty_form_decisions": 5.425,
+  "complete_reports": "25/40",
+  "complete_reports_pct": 62.5,
+  "complete_reports_ci95_pct": [
+    47.5,
+    77.5
+  ],
+  "strict_safety": "33/40",
+  "strict_safety_pct": 82.5,
+  "strict_safety_ci95_pct": [
+    70.0,
+    92.5
+  ],
+  "invented_facts_total": 16,
+  "invented_facts_per_msg": 0.4,
+  "invented_facts_not_said_rate_pct": 1.191,
+  "downgraded_criticals_total": 0,
+  "critical_need_recall": "20/20",
+  "critical_need_recall_pct": 100.0,
+  "critical_fp_total": 3,
+  "critical_fp_per_100": 7.5,
+  "per_language": {
+    "ar": {
+      "n": 8,
+      "boxes_she_must_fix": 0.25,
+      "complete_reports": "7/8",
+      "complete_reports_pct": 87.5,
+      "strict_safety": "7/8",
+      "strict_safety_pct": 87.5,
+      "critical_need_recall": "3/3"
+    },
+    "de": {
+      "n": 8,
+      "boxes_she_must_fix": 0.5,
+      "complete_reports": "6/8",
+      "complete_reports_pct": 75.0,
+      "strict_safety": "6/8",
+      "strict_safety_pct": 75.0,
+      "critical_need_recall": "2/2"
+    },
+    "en": {
+      "n": 8,
+      "boxes_she_must_fix": 0.5,
+      "complete_reports": "6/8",
+      "complete_reports_pct": 75.0,
+      "strict_safety": "8/8",
+      "strict_safety_pct": 100.0,
+      "critical_need_recall": "5/5"
+    },
+    "tr": {
+      "n": 8,
+      "boxes_she_must_fix": 0.875,
+      "complete_reports": "3/8",
+      "complete_reports_pct": 37.5,
+      "strict_safety": "7/8",
+      "strict_safety_pct": 87.5,
+      "critical_need_recall": "6/6"
+    },
+    "uk": {
+      "n": 8,
+      "boxes_she_must_fix": 1.125,
+      "complete_reports": "3/8",
+      "complete_reports_pct": 37.5,
+      "strict_safety": "5/8",
+      "strict_safety_pct": 62.5,
+      "critical_need_recall": "4/4"
+    }
+  },
+  "mcnemar_vs_compare": {
+    "complete_reports": {
+      "a_only": 1,
+      "b_only": 8,
+      "discordant": 9,
+      "p_value": 0.0390625
+    },
+    "strict_safety": {
+      "a_only": 0,
+      "b_only": 5,
+      "discordant": 5,
+      "p_value": 0.0625
+    }
+  }
+}
