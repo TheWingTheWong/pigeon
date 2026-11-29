@@ -70,10 +70,10 @@ export function TransmitPanel({
   async function handleChirp() {
     if (chirping) return;
     setChirping(true);
-    setChirpStatus("Playing 2-second chirp...");
+    setChirpStatus("Playing 3-second chirp (raw 23 bytes)...");
     try {
-      const ms = await playPacketChirp(packetText);
-      setChirpStatus(`Sent (${(ms / 1000).toFixed(2)} s audible ggwave)`);
+      const ms = await playPacketChirp(packetBytes);
+      setChirpStatus(`Sent 23 bytes (${(ms / 1000).toFixed(2)} s audible ggwave)`);
     } catch (err) {
       setChirpStatus(err instanceof Error ? err.message : "Audio playback failed");
     } finally {
@@ -117,7 +117,7 @@ export function TransmitPanel({
                 disabled={chirping}
                 onClick={() => void handleChirp()}
               >
-                {chirping ? "Playing Chirp..." : "Play 2s Audio Chirp"}
+                {chirping ? "Playing Chirp..." : "Play 3s Audio Chirp (23B)"}
               </button>
             </div>
 
@@ -128,7 +128,7 @@ export function TransmitPanel({
             )}
 
             <div style={{ fontSize: 12, color: "#9aa4b2", lineHeight: 1.4 }}>
-              On phone: open receiver, tap Listen (Mic), then click Play 2s Audio Chirp here — or scan either QR code.
+              On phone: open receiver, tap Listen (Mic), then click Play 3s Audio Chirp here — or scan either QR code.
             </div>
 
             <label className="settings-bar">

@@ -284,10 +284,10 @@ export function App() {
 
           <button
             type="button"
-            className="btn"
+            className={`btn${mode === "custom" ? " btn-primary" : ""}`}
             onClick={() => setMode(mode === "stage" ? "custom" : "stage")}
           >
-            {mode === "stage" ? "Custom Walk-Up" : "Stage Scenario"}
+            {mode === "stage" ? "Type Your Own (5 Langs)" : "Back to Preset Demo"}
           </button>
         </div>
       </header>
@@ -297,8 +297,8 @@ export function App() {
         <div className="picker-top">
           <span className="picker-kicker">
             {mode === "stage"
-              ? "OLENA HOUSEHOLD (FICTIONAL SCENARIO) · JUDGE CONTROLS"
-              : "CUSTOM WALK-UP MESSAGE"}
+              ? `OLENA PRESET · ${new TextEncoder().encode(activeSourceText).length} BYTES TEXT → 23 BYTES PACKET (${(new TextEncoder().encode(activeSourceText).length / 23).toFixed(1)}x SMALLER)`
+              : `TYPE YOUR OWN MESSAGE · ${new TextEncoder().encode(activeSourceText).length} BYTES TEXT → 23 BYTES PACKET`}
           </span>
 
           {mode === "stage" ? (
@@ -343,7 +343,7 @@ export function App() {
                 disabled={streaming}
                 onClick={() => void handleReadLive()}
               >
-                {streaming ? "Reading..." : "Read"}
+                {streaming ? "Compressing..." : "Compress to 23 Bytes"}
               </button>
             </div>
           ) : (
@@ -353,9 +353,9 @@ export function App() {
                 value={customLang}
                 onChange={(e) => setCustomLang(e.target.value as RenderLang)}
               >
-                <option value="uk">Ukrainian (uk)</option>
-                <option value="de">German (de)</option>
                 <option value="en">English (en)</option>
+                <option value="de">German (de)</option>
+                <option value="uk">Ukrainian (uk)</option>
                 <option value="tr">Turkish (tr)</option>
                 <option value="ar">Arabic (ar)</option>
               </select>
@@ -365,7 +365,7 @@ export function App() {
                 disabled={streaming || !customText.trim()}
                 onClick={() => void handleReadLive()}
               >
-                {streaming ? "Reading..." : "Read"}
+                {streaming ? "Compressing..." : "Compress to 23 Bytes"}
               </button>
             </div>
           )}

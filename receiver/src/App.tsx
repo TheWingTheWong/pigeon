@@ -30,6 +30,7 @@ export function App() {
   const [tamperedBytes, setTamperedBytes] = useState<number[]>([]);
   const [modalMode, setModalMode] = useState<"qr" | "paste" | null>(null);
   const [listening, setListening] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [audioError, setAudioError] = useState<string | null>(null);
   const listenerRef = useRef<AcousticListenerHandle | null>(null);
 
@@ -107,6 +108,7 @@ export function App() {
       listenerRef.current?.stop();
       listenerRef.current = null;
       setListening(false);
+      setMicLevel(0);
       return;
     }
     setAudioError(null);
@@ -116,15 +118,18 @@ export function App() {
           handle.stop();
           listenerRef.current = null;
           setListening(false);
+          setMicLevel(0);
           loadPacketText(text);
         },
-        (msg) => setAudioError(msg)
+        (msg) => setAudioError(msg),
+        (lvl) => setMicLevel(lvl)
       );
       listenerRef.current = handle;
       setListening(true);
     } catch (err) {
       setAudioError(err instanceof Error ? err.message : "Microphone unavailable");
       setListening(false);
+      setMicLevel(0);
     }
   }
 
@@ -184,8 +189,11 @@ export function App() {
       </div>
 
       {listening && (
-        <div className="alert-strip" style={{ borderColor: "#2e8b57", color: "#d7f5e5", background: "#10281c" }}>
-          Microphone active. Hold near sender speaker and press Play 2s Audio Chirp on sender.
+        <div className="alert-strip" style={{ borderColor: "#2e8b57", color: "#d7f5e5", background: "#10281c", display: "flex", flexDirection: "column", gap: 6 }}>
+          <div>Microphone active ({micLevel}% level). Hold near sender speaker and click Play 3s Audio Chirp.</div>
+          <div style={{ height: 6, background: "#0b1a12", borderRadius: 4, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${Math.max(4, micLevel)}%`, background: "#2ecc71", transition: "width 80ms linear" }} />
+          </div>
         </div>
       )}
 

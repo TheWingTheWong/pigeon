@@ -31,7 +31,8 @@ export interface AcousticListenerHandle {
  */
 export async function startAcousticListener(
   onPacketText: (text: string) => void,
-  onError: (message: string) => void
+  onError: (message: string) => void,
+  onLevel?: (level0to100: number) => void
 ): Promise<AcousticListenerHandle> {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error("Microphone is unavailable in this browser. Open via HTTPS or use Scan QR.");
@@ -81,6 +82,9 @@ export async function startAcousticListener(
 
   const source = audioCtx.createMediaStreamSource(stream);
   const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+  // Zero-gain sink keeps ScriptProcessor ticking on iOS/Chrome with zero speaker feedback
+  const silentGain = audioCtx.createGain();
+  silentGain.gain.value = 0;
 
   let stopped = false;
 
@@ -88,10 +92,18 @@ export async function startAcousticListener(
     if (stopped) return;
     try {
       const input = event.inputBuffer.getChannelData(0);
+      if (onLevel) {
+        let sumSq = 0;
+        for (let i = 0; i < input.length; i += 8) {
+          sumSq += input[i]! * input[i]!;
+        }
+        const rms = Math.sqrt(sumSq / (input.length / 8));
+        onLevel(Math.min(100, Math.round(rms * 400)));
+      }
       const copy = new Float32Array(input);
       const raw = ggwave.decode(instance, float32ToInt8Bytes(copy));
       if (raw && raw.length > 0) {
-        const u8 = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+        const u8 = new Uint8Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
         if (u8.length === PACKET_BYTE_LENGTH) {
           onPacketText(encodePacketText(u8));
         } else {
@@ -107,7 +119,8 @@ export async function startAcousticListener(
   };
 
   source.connect(processor);
-  processor.connect(audioCtx.destination);
+  processor.connect(silentGain);
+  silentGain.connect(audioCtx.destination);
 
   return {
     stop: () => {
@@ -115,6 +128,7 @@ export async function startAcousticListener(
       stopped = true;
       try {
         processor.disconnect();
+        silentGain.disconnect();
         source.disconnect();
         stream.getTracks().forEach((t) => t.stop());
         ggwave.free(instance);
