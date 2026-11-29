@@ -19,7 +19,7 @@ function offlinePrecacheSwPlugin(): Plugin {
       const urls = Array.from(
         new Set(["/", "/r", "/index.html", "/manifest.webmanifest", "/icon.svg", ...assets])
       );
-      const cacheName = `pigeon-receiver-v3-${Date.now().toString(36)}`;
+      const cacheName = `pigeon-receiver-v4-${Date.now().toString(36)}`;
       const swSource = `const CACHE_NAME = ${JSON.stringify(cacheName)};
 const PRECACHE_URLS = ${JSON.stringify(urls, null, 2)};
 
@@ -42,10 +42,19 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Serve cached index.html for navigation requests (/ or /r#PGN1:...) offline
+  // NetworkFirst for HTML navigations so CSP/HTML updates land immediately when online,
+  // with instant fallback to precached /index.html in Airplane Mode
   if (event.request.mode === "navigate") {
     event.respondWith(
-      caches.match("/index.html").then((cached) => cached || fetch(event.request))
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === "basic") {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match("/index.html"))
     );
     return;
   }
