@@ -180,5 +180,20 @@ def test_verify_v2_allowlist_unlock_and_dispatch_lifecycle(tmp_path: Path) -> No
         assert health.status_code == 200
         assert health.headers["x-content-type-options"] == "nosniff"
         assert health.headers["referrer-policy"] == "no-referrer"
+        assert "script-src 'self';" in health.headers["content-security-policy"]
+        assert "'unsafe-inline'" not in health.headers["content-security-policy"].split("script-src")[1].split(";")[0]
         assert health.json()["chdb"]["unique_packets"] == 1
         assert health.json()["chdb"]["total_arrivals"] == 2
+
+        # Dashboard HTML + external script must have zero innerHTML and zero inline onclick handlers
+        dash = client.get("/")
+        assert dash.status_code == 200
+        assert 'src="/static/app.js"' in dash.text
+        assert "innerHTML" not in dash.text
+        assert "onclick=" not in dash.text
+
+        js_resp = client.get("/static/app.js")
+        assert js_resp.status_code == 200
+        assert "application/javascript" in js_resp.headers["content-type"]
+        assert "innerHTML" not in js_resp.text
+        assert "onclick=" not in js_resp.text

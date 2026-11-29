@@ -53,6 +53,9 @@ for pid_file in "${PID_DIR}"/*.pid; do
     stop_tree "${name}" "${pid}"
   fi
   rm -f "${pid_file}"
+  if [[ "${name}" == "sender" ]]; then
+    rm -f "${PID_DIR}/sender.port"
+  fi
 done
 shopt -u nullglob
 

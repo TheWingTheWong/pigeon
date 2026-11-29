@@ -129,10 +129,11 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-            "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
         return response
 
@@ -142,6 +143,17 @@ def create_app(
         if not index_path.exists():
             raise HTTPException(status_code=500, detail="Dashboard UI missing")
         return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
+
+    @app.get("/static/app.js")
+    async def dashboard_js() -> Response:
+        js_path = STATIC_DIR / "app.js"
+        if not js_path.exists():
+            raise HTTPException(status_code=404, detail="Dashboard script missing")
+        return Response(
+            content=js_path.read_text(encoding="utf-8"),
+            media_type="application/javascript; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -307,9 +319,11 @@ def create_app(
         except VonageAuthError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except VonageConfigError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            logger.warning("Vonage Verify config error: %s", exc)
+            raise HTTPException(status_code=503, detail="Vonage Verify service not configured") from exc
         except VonageError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            logger.warning("Vonage Verify upstream error: %s", exc)
+            raise HTTPException(status_code=502, detail="Upstream verification service error") from exc
 
     @app.post("/api/verify/check")
     async def verify_check(body: VerifyCheckRequest) -> dict[str, Any]:
@@ -318,7 +332,8 @@ def create_app(
         except VonageAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         except VonageError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            logger.warning("Vonage Verify check upstream error: %s", exc)
+            raise HTTPException(status_code=502, detail="Upstream verification check error") from exc
 
     @app.post("/api/brief")
     async def coordinator_brief(body: BriefRequest | None = None) -> dict[str, Any]:
@@ -328,9 +343,11 @@ def create_app(
         try:
             return gemini.generate_brief(redacted_rows)
         except GroundingViolationError as exc:
-            raise HTTPException(status_code=502, detail=f"Grounding gate rejected brief: {exc}") from exc
+            logger.warning("Gemini grounding gate rejected output: %s", exc)
+            raise HTTPException(status_code=502, detail="Grounding gate rejected unverified brief citations") from exc
         except GeminiBriefError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            logger.warning("Gemini brief service unavailable: %s", exc)
+            raise HTTPException(status_code=503, detail="Coordinator brief service unavailable") from exc
 
     return app
 
