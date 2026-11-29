@@ -1,0 +1,72 @@
+{
+  "n": 33,
+  "valid_json": "33/33",
+  "valid_json_pct": 100.0,
+  "boxes_she_must_fix": 0.333,
+  "fixes_needed_ci95": [
+    0.182,
+    0.515
+  ],
+  "empty_form_decisions": 9.667,
+  "complete_reports": "22/33",
+  "complete_reports_pct": 66.67,
+  "complete_reports_ci95_pct": [
+    51.52,
+    81.82
+  ],
+  "strict_safety": "22/33",
+  "strict_safety_pct": 66.67,
+  "strict_safety_ci95_pct": [
+    51.52,
+    81.82
+  ],
+  "invented_facts_total": 11,
+  "invented_facts_per_msg": 0.333,
+  "invented_facts_not_said_rate_pct": 1.136,
+  "downgraded_criticals_total": 0,
+  "critical_need_recall": "22/22",
+  "critical_need_recall_pct": 100.0,
+  "critical_fp_total": 11,
+  "critical_fp_per_100": 33.33,
+  "per_language": {
+    "uk": {
+      "n": 33,
+      "boxes_she_must_fix": 0.333,
+      "complete_reports": "22/33",
+      "complete_reports_pct": 66.67,
+      "strict_safety": "22/33",
+      "strict_safety_pct": 66.67,
+      "critical_need_recall": "22/22"
+    }
+  },
+  "model": "gemini-4-neon",
+  "schema_constrained": true,
+  "latency_ms": {
+    "p50": 19314.6,
+    "p95": 27258.4,
+    "mean": 20486.6,
+    "max": 29144.6
+  },
+  "tokens": {
+    "prompt_tokens": {
+      "count": 33,
+      "total": 125189,
+      "mean": 3793.6
+    },
+    "candidates_tokens": {
+      "count": 33,
+      "total": 2500,
+      "mean": 75.8
+    },
+    "thoughts_tokens": {
+      "count": 33,
+      "total": 76600,
+      "mean": 2321.2
+    },
+    "total_tokens": {
+      "count": 33,
+      "total": 204289,
+      "mean": 6190.6
+    }
+  }
+}
