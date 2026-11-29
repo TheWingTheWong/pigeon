@@ -1,0 +1,50 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-2B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+
+tuning:
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+synthgen:
+  train_generation_target: 650
+  output_is_json: true
+  mutators:
+    - name: language
+      values:
+        - "written in stressed everyday or ESL English (natural phrasing, indirect descriptions)"
+        - "written in Modern Standard or colloquial Arabic script (including euphemistic descriptions)"
+        - "written in colloquial Turkish (sometimes omitting diacritics, everyday emergency phrasing)"
+        - "written in colloquial Cyrillic Ukrainian (occasionally mixing German building terms)"
+        - "written in colloquial Berlin or standard German (EG, OG, Hinterhaus, Seitenflügel, Aufzug)"
+      target_distribution: [2.8, 2.6, 2.4, 1.2, 1.0]
+    - name: style
+      values:
+        - "a panicked, fragmented message with typos written in the dark"
+        - "an indirect, euphemistic message stating physical clues instead of medical keywords"
+        - "a run-on voice transcript with fillers and self-corrections"
+        - "a third-party neighbour report or concise blackout update"
+      target_distribution: [2.8, 3.2, 2.2, 1.8]
+    - name: pattern
+      values:
+        - "a fainting, collapsed, or unresponsive person ('fell and passed out', 'bayildi kendine gelmiyor', 'not waking up' -> unconscious='critical', urgency=3) OR contrasted with an unreachable neighbour behind a closed door ('hasnt answered door' -> didnt_fit=true, urgency=2, NEVER unconscious)"
+        - "active labour or euphemistic contractions ('water broke', 'time is near', 'contractions every 5 min', 'الطلق بدأ' -> medical.pregnancy='critical', urgency=3, AND needs.transport='critical' when they cannot reach hospital/no car)"
+        - "severe bleeding shock ('pale, cold sweat from blood loss') OR severe allergic reaction/anaphylaxis ('swollen lips, hives, whistling breathing' -> breathing='critical', didnt_fit=true, urgency=3), where medical.hypothermia must NEVER be invented"
+        - "indirect or ESL description of oxygen/ventilator failure ('machine for breathing air and tank almost empty' -> oxygen='critical', powered_device='critical', needs.power='critical') OR structural collapse trapping someone (mobility='trapped', hazards.structural='critical', needs.evacuation='critical', exact floor)"
+        - "cold unheated apartment with indirect cold cues ('can see my breath', 'child is freezing', 'radiators dead' -> hazards.cold='yes', needs.heat='yes', NEVER needs.heat='critical' without bodily hypothermia) with clear mobility ('needs_help' / 'bedbound' / 'unknown') and explicit 'no' negations"
+      target_distribution: [2.8, 2.5, 2.2, 1.5, 1.0]
+  validation_instructions: >-
+    Re-derive the 10-key JSON extraction from the message before checking the label. Reject if ANY fails:
+    (1) Invalid JSON, markdown fences, <think> tags, missing/extra top-level keys (ALL 10 keys incl. empty {} required; urgency LAST), or literal "unknown" inside maps;
+    (2) Collapsed/passed-out/unresponsive person missed medical.unconscious="critical", OR unreachable neighbour behind a closed door wrongly labelled medical.unconscious instead of didnt_fit=true;
+    (3) Active labour / contractions missed medical.pregnancy="critical" or urgency=3 (or missed needs.transport="critical" when unable to get to hospital);
+    (4) Bleeding shock or anaphylaxis wrongly labelled medical.hypothermia="yes"|"critical", OR allergic wheezing/whistling breathing missed medical.breathing="critical";
+    (5) Cold room alone wrongly escalated to needs.heat="critical" or medical.hypothermia, OR any clinical safety trap violated (hypoglycemia->insulin, e-wheelchair->powered_device, ventilator battery alone->breathing, pet counted, neighbour supplies copied);
+    (6) Urgency violates the deterministic urgency table, or negation/floor/counting error.
