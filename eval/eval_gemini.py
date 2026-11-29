@@ -17,10 +17,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from eval.score import _load_gold_row, aggregate_scores, score_single
+from eval.score import _load_gold_row, _load_pred_value, aggregate_scores, mcnemar_exact_p, score_single
 
 DEFAULT_JOB_DESC = REPO_ROOT / "distil" / "ds1" / "job_description.json"
 FORBIDDEN_MODELS = frozenset({"gemini-2.5-flash", "models/gemini-2.5-flash"})
+
+
+def _percentile(sorted_vals: List[float], p: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    idx = min(len(sorted_vals) - 1, max(0, int(round((p / 100.0) * (len(sorted_vals) - 1)))))
+    return round(sorted_vals[idx], 1)
 
 
 def resolve_verified_gemini_model(client: Any, requested: Optional[str] = None) -> str:
@@ -56,6 +63,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--gold", type=Path, required=True)
     parser.add_argument("--model", type=str, default=None, help="Gemini model ID (or GEMINI_MODEL env var)")
     parser.add_argument("--job-description", type=Path, default=DEFAULT_JOB_DESC)
+    parser.add_argument("--schema", type=Path, default=None, help="Optional JSON schema for response_json_schema")
+    parser.add_argument("--compare", type=Path, default=None, help="Optional paired predictions JSONL for McNemar test")
     parser.add_argument("--out-preds", type=Path, default=None)
     parser.add_argument("--out-report", type=Path, default=None)
     parser.add_argument("--bootstrap", type=int, default=10_000)
@@ -75,30 +84,51 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     rows = [json.loads(l) for l in args.gold.open("r", encoding="utf-8") if l.strip()]
     system_prompt = json.loads(args.job_description.read_text(encoding="utf-8"))["task_description"]
+    json_schema = json.loads(args.schema.read_text(encoding="utf-8")) if args.schema else None
 
     def _eval_one(item):
         idx, row = item
         gold_lbl, msg, lang, tag = _load_gold_row(row)
         t0 = time.perf_counter()
         content = ""
-        for attempt in range(3):
+        usage_dict: Dict[str, Optional[int]] = {
+            "prompt_tokens": None,
+            "candidates_tokens": None,
+            "thoughts_tokens": None,
+            "total_tokens": None,
+        }
+        cfg_kwargs: Dict[str, Any] = {
+            "system_instruction": system_prompt,
+            "temperature": 0.0,
+            "response_mime_type": "application/json",
+        }
+        if json_schema is not None:
+            cfg_kwargs["response_json_schema"] = json_schema
+        gen_cfg = types.GenerateContentConfig(**cfg_kwargs)
+
+        max_attempts = 6
+        for attempt in range(max_attempts):
             try:
                 resp = client.models.generate_content(
                     model=model_id,
                     contents=msg,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        temperature=0.0,
-                        response_mime_type="application/json",
-                    ),
+                    config=gen_cfg,
                 )
                 content = (resp.text or "").strip()
+                um = getattr(resp, "usage_metadata", None)
+                if um is not None:
+                    usage_dict = {
+                        "prompt_tokens": getattr(um, "prompt_token_count", None),
+                        "candidates_tokens": getattr(um, "candidates_token_count", None),
+                        "thoughts_tokens": getattr(um, "thoughts_token_count", None),
+                        "total_tokens": getattr(um, "total_token_count", None),
+                    }
                 break
             except Exception as exc:
-                if attempt == 2:
+                if attempt == max_attempts - 1:
                     content = f"ERROR: {exc}"
                 else:
-                    time.sleep(1.5 * (attempt + 1))
+                    time.sleep(min(30.0, (2.0 ** attempt) + 0.5))
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         sc = score_single(gold_lbl, content, message=msg, tag=tag)
         pred_rec = {
@@ -106,12 +136,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             "lang": lang,
             "model": model_id,
             "latency_ms": elapsed_ms,
+            "usage": usage_dict,
             "prediction": content,
             "fixes_needed": sc["fixes_needed"],
             "complete": sc["complete"],
             "strict_safety": sc["strict_safety"],
+            "safety_failures": sc["safety_failures"],
         }
-        return elapsed_ms, sc, lang, pred_rec
+        return elapsed_ms, sc, lang, pred_rec, usage_dict
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         results = list(pool.map(_eval_one, enumerate(rows)))
@@ -120,6 +152,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     scored = [r[1] for r in results]
     langs = [r[2] for r in results]
     preds = [r[3] for r in results]
+    usages = [r[4] for r in results]
 
     if args.out_preds:
         args.out_preds.parent.mkdir(parents=True, exist_ok=True)
@@ -130,11 +163,42 @@ def main(argv: Optional[List[str]] = None) -> int:
     lat_sorted = sorted(latencies)
     report = aggregate_scores(scored, langs=langs, n_bootstrap=args.bootstrap)
     report["model"] = model_id
+    report["schema_constrained"] = json_schema is not None
     report["latency_ms"] = {
-        "p50": lat_sorted[len(lat_sorted) // 2] if lat_sorted else 0.0,
-        "p95": lat_sorted[min(len(lat_sorted) - 1, int(0.95 * len(lat_sorted)))] if lat_sorted else 0.0,
+        "p50": _percentile(lat_sorted, 50),
+        "p95": _percentile(lat_sorted, 95),
         "mean": round(sum(latencies) / len(latencies), 1) if latencies else 0.0,
+        "max": round(max(latencies), 1) if latencies else 0.0,
     }
+    token_summary: Dict[str, Any] = {}
+    for k in ("prompt_tokens", "candidates_tokens", "thoughts_tokens", "total_tokens"):
+        vals = [u[k] for u in usages if isinstance(u.get(k), int)]
+        token_summary[k] = {
+            "count": len(vals),
+            "total": sum(vals),
+            "mean": round(sum(vals) / len(vals), 1) if vals else 0.0,
+        }
+    report["tokens"] = token_summary
+
+    if args.compare is not None:
+        preds_b = [json.loads(l) for l in args.compare.open("r", encoding="utf-8") if l.strip()]
+        if len(preds_b) != len(rows):
+            raise ValueError(f"Compare row count mismatch: gold={len(rows)}, compare={len(preds_b)}")
+        res_b = []
+        for g_row, p_row in zip(rows, preds_b):
+            g_lbl, msg, _, tag = _load_gold_row(g_row)
+            res_b.append(score_single(g_lbl, _load_pred_value(p_row), message=msg, tag=tag))
+        report["compare_path"] = str(args.compare)
+        report["mcnemar_vs_compare"] = {
+            "complete_reports": mcnemar_exact_p(
+                [r["complete"] for r in scored],
+                [r["complete"] for r in res_b],
+            ),
+            "strict_safety": mcnemar_exact_p(
+                [r["strict_safety"] for r in scored],
+                [r["strict_safety"] for r in res_b],
+            ),
+        }
 
     text = json.dumps(report, indent=2, ensure_ascii=False)
     if args.out_report:
